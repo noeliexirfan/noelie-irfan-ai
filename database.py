@@ -80,6 +80,15 @@ DEFAULT_SITE_SETTINGS = [
     # Security
     ("rate_limit_per_minute", "60", "int", "security"),
     ("admin_session_timeout_minutes", "60", "int", "security"),
+
+    # Membership / access control
+    # Values: "open" (everyone, even logged-out via demo — not implemented,
+    # falls back to login_required), "login_required" (default — matches this
+    # app's existing behavior), "premium_only" (must have an active paid
+    # subscription), "invite_only" (signup requires an invite code)
+    ("membership_mode", "login_required", "string", "membership"),
+    ("invite_only_message", "Signups are currently invite-only. Contact us for access.", "string", "membership"),
+    ("premium_only_message", "A subscription is required to use the chat. Please choose a plan to continue.", "string", "membership"),
 ]
 
 
@@ -118,6 +127,8 @@ def init_db(app):
             db.session.rollback()
         _seed_default_settings()
         _seed_default_owners()
+        _seed_default_payment_methods()
+        _seed_default_plans()
 
 
 def _seed_default_settings():
@@ -166,6 +177,101 @@ def _seed_default_owners():
     except IntegrityError:
         # Another worker's count()-check also passed before either committed,
         # and it seeded first — roll back ours rather than crash or duplicate.
+        db.session.rollback()
+
+
+def _seed_default_payment_methods():
+    from sqlalchemy.exc import IntegrityError
+    from models.db_models import PaymentMethod
+    import json
+
+    # Ordered for a US/EU-focused deployment: Stripe and PayPal are the two
+    # dominant, actually-usable processors there (cards, Apple/Google Pay via
+    # Stripe; PayPal balance/card/bank via PayPal). Wise covers international
+    # bank transfers cheaply (common for EU freelancers/SMBs billing in EUR/
+    # GBP/USD). Bank Transfer defaults to SEPA-style fields (IBAN/BIC) since
+    # that's the standard for EU bank transfers, rather than US-style routing
+    # numbers — admins can edit the instructions text either way. JazzCash/
+    # Easypaisa are Pakistan-only mobile wallets, kept per the original
+    # request but sorted last since they're not relevant to a US/EU audience.
+    defaults = [
+        ("stripe", "Stripe (Cards, Apple Pay, Google Pay)", False, 1, {
+            "regions": "US, Canada, UK, EU, and 40+ other countries",
+            "note": "Requires a real Stripe account and API keys, and webhook wiring, to auto-confirm "
+                     "payments. As shipped, an admin manually marks the resulting invoice paid.",
+        }),
+        ("paypal", "PayPal", False, 2, {
+            "regions": "Available in 200+ countries, widely used in US and EU",
+            "note": "Requires a real PayPal Business account and API credentials, and webhook wiring, to "
+                     "auto-confirm payments. As shipped, an admin manually marks the resulting invoice paid.",
+        }),
+        ("bank_transfer", "Bank Transfer (SEPA / Wire)", True, 3, {
+            "account_name": "",
+            "iban": "",
+            "bic_swift": "",
+            "bank_name": "",
+            "bank_address": "",
+            "instructions": "Use your account email as the payment reference so we can match your transfer.",
+        }),
+        ("wise", "Wise", False, 4, {
+            "regions": "Strong for international/EU transfers in EUR, GBP, USD, and 40+ currencies",
+            "note": "Requires a real Wise Business account and API credentials to auto-confirm payments.",
+        }),
+        ("manual", "Manual Payment", True, 5, {
+            "instructions": "Contact us to arrange payment; an admin will mark your invoice paid once received.",
+        }),
+        ("crypto", "Crypto (BTC/ETH/USDT)", False, 6, {
+            "btc_address": "", "eth_address": "", "usdt_address": "", "network_note": "",
+        }),
+        ("payoneer", "Payoneer", False, 7, {
+            "regions": "Popular for freelancer/business payouts internationally",
+            "note": "Requires a real Payoneer account and API credentials to auto-confirm payments.",
+        }),
+        ("jazzcash", "JazzCash", False, 8, {
+            "regions": "Pakistan only", "account_number": "",
+        }),
+        ("easypaisa", "Easypaisa", False, 9, {
+            "regions": "Pakistan only", "account_number": "",
+        }),
+    ]
+    existing = {row.method_key for row in PaymentMethod.query.with_entities(PaymentMethod.method_key).all()}
+    to_add = []
+    for key, name, enabled, order, config in defaults:
+        if key not in existing:
+            to_add.append(PaymentMethod(
+                method_key=key, display_name=name, is_enabled=enabled,
+                sort_order=order, config_json=json.dumps(config),
+            ))
+    if to_add:
+        db.session.add_all(to_add)
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+
+
+def _seed_default_plans():
+    from sqlalchemy.exc import IntegrityError
+    from models.db_models import SubscriptionPlan
+
+    if SubscriptionPlan.query.count() > 0:
+        return
+    free_plan = SubscriptionPlan(
+        name="Free",
+        slug="free",
+        description="Get started with core chat features at no cost.",
+        price=0,
+        currency="USD",
+        billing_cycle="monthly",
+        features="Access to standard models\nLimited daily messages\nCommunity support",
+        chat_limit_daily=20,
+        is_active=True,
+        sort_order=1,
+    )
+    db.session.add(free_plan)
+    try:
+        db.session.commit()
+    except IntegrityError:
         db.session.rollback()
 
 

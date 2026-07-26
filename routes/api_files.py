@@ -13,9 +13,15 @@ api_files_bp = Blueprint("api_files", __name__, url_prefix="/api")
 @api_files_bp.route("/chats/<int:chat_id>/upload", methods=["POST"])
 @login_required
 def upload_file(chat_id):
+    from services import usage_enforcement_service
+
     chat = get_chat(chat_id, session["user_id"])
     if chat is None:
         return jsonify({"error": "Chat not found"}), 404
+
+    allowed, reason = usage_enforcement_service.check_upload_limit(session["user_id"])
+    if not allowed:
+        return jsonify({"error": reason}), 429
 
     if "file" not in request.files:
         return jsonify({"error": "No file provided"}), 400

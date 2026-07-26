@@ -53,8 +53,12 @@ def _record_successful_login(user_id):
 @auth_bp.route("/signup", methods=["GET", "POST"])
 @limiter.limit("10 per hour", methods=["POST"])
 def signup():
+    from services import membership_service
+
     if session.get("user_id"):
         return redirect(url_for("main.landing"))
+
+    invite_required = membership_service.is_invite_required()
 
     if request.method == "POST":
         username = request.form.get("username", "").strip()
@@ -62,6 +66,7 @@ def signup():
         password = request.form.get("password", "")
         confirm_password = request.form.get("confirm_password", "")
         full_name = request.form.get("full_name", "").strip()
+        invite_code_str = request.form.get("invite_code", "").strip()
 
         errors = validate_signup(username, email, password)
         if password != confirm_password:
@@ -71,16 +76,27 @@ def signup():
         if get_user_by_email(email):
             errors.append("An account with that email already exists.")
 
+        invite_row = None
+        if invite_required:
+            from models.db_models import InviteCode
+            invite_row = InviteCode.query.filter_by(code=invite_code_str).first() if invite_code_str else None
+            if not invite_row or not invite_row.is_valid():
+                errors.append("Invalid or expired invite code.")
+
         if errors:
             for err in errors:
                 flash(err, "error")
-            return render_template("signup.html", form_data=request.form)
+            return render_template("signup.html", form_data=request.form, invite_required=invite_required)
 
         try:
             user_id = create_user(username, email, password, full_name)
         except DuplicateUserError:
             flash("That username or email was just taken — please try a different one.", "error")
-            return render_template("signup.html", form_data=request.form)
+            return render_template("signup.html", form_data=request.form, invite_required=invite_required)
+
+        if invite_row:
+            invite_row.uses_count += 1
+            db.session.commit()
 
         session.clear()
         session["user_id"] = user_id
@@ -91,7 +107,7 @@ def signup():
         flash("Welcome! Your account has been created.", "success")
         return redirect(url_for("main.landing"))
 
-    return render_template("signup.html", form_data={})
+    return render_template("signup.html", form_data={}, invite_required=invite_required)
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])

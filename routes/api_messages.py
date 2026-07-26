@@ -138,7 +138,7 @@ def _sse_stream(chat_id, user_id, provider, model, temperature, max_tokens, top_
         try:
             messages, detected_emotion = _build_messages(chat_id, provider=provider)
             yield f"data: {json.dumps({'type': 'meta', 'emotion': detected_emotion})}\n\n"
-            for chunk in stream_chat_completion(provider, model, messages, temperature, max_tokens, top_p):
+            for chunk in stream_chat_completion(provider, model, messages, temperature, max_tokens, top_p, user_id=user_id):
                 full_response += chunk
                 yield f"data: {json.dumps({'type': 'chunk', 'content': chunk})}\n\n"
         except ProviderError as e:
@@ -173,6 +173,16 @@ def _sse_stream(chat_id, user_id, provider, model, temperature, max_tokens, top_
 @login_required
 @limiter.limit("30 per minute")
 def send_message(chat_id):
+    from services import membership_service, usage_enforcement_service
+
+    allowed, reason = membership_service.can_access_chat(session["user_id"])
+    if not allowed:
+        return jsonify({"error": reason}), 403
+
+    allowed, reason = usage_enforcement_service.check_chat_limit(session["user_id"])
+    if not allowed:
+        return jsonify({"error": reason}), 429
+
     chat = get_chat(chat_id, session["user_id"])
     if chat is None:
         return jsonify({"error": "Chat not found"}), 404
@@ -184,6 +194,11 @@ def send_message(chat_id):
 
     provider = data.get("provider") or chat["provider"]
     model = data.get("model") or chat["model"]
+
+    model_allowed, model_reason = usage_enforcement_service.check_model_allowed(session["user_id"], model)
+    if not model_allowed:
+        return jsonify({"error": model_reason}), 403
+
     temperature = float(data.get("temperature", cms_service.get("ai_temperature", current_app.config["DEFAULT_TEMPERATURE"])))
     max_tokens = int(data.get("max_tokens", cms_service.get("ai_max_tokens", current_app.config["DEFAULT_MAX_TOKENS"])))
     top_p = float(data.get("top_p", cms_service.get("ai_top_p", 1.0)))

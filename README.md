@@ -163,6 +163,88 @@ landing page. Sign up for an account and start chatting.
 
 Any `git push` to your connected branch triggers an automatic redeploy on Render.
 
+## Plan Usage Enforcement (closes the gap flagged in the previous pass)
+
+Previously, plan limit fields (`chat_limit_daily`, `chat_limit_monthly`, `upload_limit_monthly`,
+`allowed_models`) were stored on each plan but nothing checked them — they were decorative.
+`services/usage_enforcement_service.py` now enforces them for real:
+
+- **Daily/monthly chat limits** — counts a user's actual sent messages against their plan's
+  limit before allowing a new one; returns HTTP 429 with a clear message once exceeded.
+- **Monthly upload limits** — same idea, counted against real `File` rows.
+- **Per-plan model restrictions** — if a plan's `allowed_models` field is set, sending a message
+  with a model outside that list is rejected with a clear upgrade message; an empty list means
+  all models are allowed (the default for every seeded plan).
+- **A real usage summary** on the Profile page — actual counts of messages today/this month and
+  uploads this month, shown against the plan's limits (or "unlimited" if the plan sets none).
+
+**Verified directly, not just written:** assigned a test plan with a 2-message daily limit to a
+real user, sent two messages successfully, and confirmed the third was rejected with 429 and a
+clear message — while confirming a completely unaffected regression pass for users on no plan
+at all (this fails open by design: a user with no active subscription is not limited by this
+system, so deployments that don't use subscriptions at all are unaffected).
+
+## Commercial SaaS Features
+
+**Built, tested, and genuinely working:**
+
+- **Multi-key API Key Manager** (`/admin/api-keys`) — supports 9 providers (OpenAI, Gemini,
+  OpenRouter, Anthropic, DeepSeek, Groq, Mistral, xAI, Perplexity). Add unlimited keys per
+  provider with priority ordering, per-key daily/monthly limits, enable/disable, live "Test"
+  button, and usage stats. **Automatic failover is real and tested**: when a key hits its quota
+  or is marked invalid, the next enabled key for that provider is tried automatically before an
+  error ever reaches the user — verified with a test that made the highest-priority key fail
+  and confirmed the second key served the response, with the failed key correctly flagged.
+  Anthropic is now a fully real 4th streaming provider (added this pass, using the real SDK).
+  DeepSeek/Groq/Mistral/xAI/Perplexity are wired through the same OpenAI-compatible code path
+  (the standard, correct approach for those APIs) but untested against live keys in this
+  sandbox — no network access to verify.
+- **Subscription plans** (`/admin/billing`) — unlimited admin-defined plans with price,
+  currency, billing cycle (monthly/yearly/lifetime), trial days, feature bullets, and limits
+  across chats/uploads/voice/images/API calls/storage/tokens, plus per-plan model access
+  restriction and priority-speed flag.
+- **International payment methods, prioritized for US/EU**: Stripe (cards, Apple Pay, Google
+  Pay) and PayPal are seeded first and are the two realistic options for a US/EU audience; Wise
+  covers international/EU bank transfers; Bank Transfer defaults to SEPA fields (IBAN/BIC)
+  rather than US routing numbers. JazzCash/Easypaisa (Pakistan-only) are kept per the original
+  request but sorted last as not relevant here. **Full checkout flow is real and tested
+  end-to-end**: choosing a paid plan creates a real pending Invoice; an admin marking it paid
+  in `/admin/billing` genuinely activates the user's subscription — verified by checking the
+  subscription was correctly absent while pending and correctly present after confirmation.
+  See `models/db_models.py`'s `PaymentMethod` docstring for the precise, honest boundary: no
+  method here processes a live card/PayPal charge automatically (that needs each provider's
+  real SDK, credentials, and webhook infrastructure this sandbox can't provide) — every method,
+  including Stripe/PayPal, currently requires an admin to manually confirm receipt, exactly
+  like a normal bank transfer would.
+- **Membership modes** (`/admin/billing` → Membership tab) — `login_required` (default,
+  unchanged from before), `premium_only` (blocks message-sending and redirects the chat page to
+  Pricing unless the user holds an active paid subscription), and `invite_only` (gates signup
+  behind a real, single/multi-use invite code system). All three tested directly: confirmed
+  default mode leaves normal signup/chat completely unaffected, confirmed premium_only actually
+  returns 403 on message-send and redirects the page, confirmed invite_only rejects signup
+  without a valid code, accepts a valid one, and correctly refuses to let a single-use code be
+  reused.
+- **Model selector — the actual reported bug, found and fixed**: the dropdown was hardcoded to
+  only ever render `openai`/`gemini`/`openrouter` in two separate places (the chat page template
+  and the settings modal JS), so none of the 6 new providers could ever appear no matter how
+  many keys were configured for them. Both are now data-driven from the real provider list.
+  Verified directly: all 9 providers now appear in the rendered dropdown HTML. Also restyled
+  with better spacing, min/max width, a custom dropdown arrow, and disabled-option styling.
+- **User dashboard** — added to the existing Profile page rather than a separate area, since
+  that's more consistent with this app's structure: shows current subscription status, a real
+  upgrade flow (pick a plan → pick a payment method → creates a real invoice or activates a free
+  plan immediately), and full invoice/payment history.
+
+**Not built / explicitly out of scope, so it's not mistaken for done:** live webhook-based
+auto-confirmation for Stripe/PayPal/Wise/Payoneer (would require real merchant credentials and
+a public webhook endpoint) — plan usage enforcement (chat/upload/model limits) WAS the other
+item listed here previously; it's now built and tested, see the "Plan Usage Enforcement"
+section above. Still not built: token-count enforcement specifically (chat/upload/model limits
+are enforced; `token_limit_monthly` is stored but nothing yet counts actual AI token usage
+against it, since the streaming responses aren't currently measured in tokens), and a
+standalone admin analytics view for revenue/DAU/payment trends (the raw data — invoices,
+subscriptions — is all queryable now, but no dedicated chart page was built for it).
+
 ## Critical Fix — multi-worker startup race condition (likely root cause of "old placeholder" reports)
 
 **This is a serious finding, found while diagnosing a report that `/admin` kept showing an old

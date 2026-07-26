@@ -252,6 +252,23 @@ class Announcement(db.Model, DictAccessMixin):
     created_at = db.Column(db.DateTime, default=utcnow)
 
 
+class InviteCode(db.Model, DictAccessMixin):
+    """A single-use (or multi-use, via max_uses) signup invite code, used when
+    membership_mode is 'invite_only'."""
+    __tablename__ = "invite_codes"
+
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(50), unique=True, nullable=False)
+    max_uses = db.Column(db.Integer, default=1)
+    uses_count = db.Column(db.Integer, default=0)
+    created_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=utcnow)
+
+    def is_valid(self):
+        return self.is_active and self.uses_count < self.max_uses
+
+
 class MediaAsset(db.Model, DictAccessMixin):
     """Media library entries: logos, favicons, owner photos, backgrounds, etc."""
     __tablename__ = "media_assets"
@@ -263,3 +280,161 @@ class MediaAsset(db.Model, DictAccessMixin):
     file_size_bytes = db.Column(db.Integer, default=0)
     uploaded_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = db.Column(db.DateTime, default=utcnow, index=True)
+
+
+# ============================================================
+# API Key Manager: multiple keys per provider with failover
+# ============================================================
+
+class ApiKey(db.Model, DictAccessMixin):
+    """
+    A single API key for a provider. Multiple keys per provider are supported —
+    stream_chat_completion tries them in priority order and fails over to the
+    next enabled key on a quota/rate-limit error, so a single exhausted key
+    never surfaces to the end user as long as another usable key exists.
+
+    The key value itself is stored in the database (unlike the single
+    env-var-only keys from earlier in this project) because the whole point
+    of this feature is admin-managed, multiple, swappable keys — that
+    necessarily means they live in the DB, not just .env. Treat DB access and
+    backups as sensitive accordingly; this is a real tradeoff, not an oversight.
+    """
+    __tablename__ = "api_keys"
+
+    id = db.Column(db.Integer, primary_key=True)
+    provider = db.Column(db.String(30), nullable=False, index=True)
+    # openai, gemini, openrouter, anthropic, deepseek, groq, mistral, xai, perplexity
+    label = db.Column(db.String(150), default="")  # admin-facing nickname, e.g. "Primary OpenAI key"
+    key_value = db.Column(db.Text, nullable=False)
+    is_enabled = db.Column(db.Boolean, default=True)
+    priority = db.Column(db.Integer, default=0)  # lower = tried first
+    daily_limit = db.Column(db.Integer, default=0)  # 0 = unlimited
+    monthly_limit = db.Column(db.Integer, default=0)  # 0 = unlimited
+    status = db.Column(db.String(20), default="unknown")  # unknown, ok, quota_exceeded, invalid
+    last_used_at = db.Column(db.DateTime)
+    last_checked_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, default=utcnow)
+
+    usage_logs = db.relationship("ApiUsageLog", backref="api_key", cascade="all, delete-orphan", lazy="dynamic")
+
+    def masked_key(self):
+        v = self.key_value or ""
+        if len(v) <= 8:
+            return "•" * len(v)
+        return v[:4] + "•" * (len(v) - 8) + v[-4:]
+
+
+class ApiUsageLog(db.Model, DictAccessMixin):
+    """One row per successful request made using a given API key — the basis
+    for daily/monthly usage counts and 'remaining requests'."""
+    __tablename__ = "api_usage_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    api_key_id = db.Column(db.Integer, db.ForeignKey("api_keys.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    provider = db.Column(db.String(30))
+    model = db.Column(db.String(80))
+    created_at = db.Column(db.DateTime, default=utcnow, index=True)
+
+
+# ============================================================
+# Subscriptions / Billing
+# ============================================================
+
+class SubscriptionPlan(db.Model, DictAccessMixin):
+    """Admin-defined plan. Limits of 0 mean unlimited for that dimension."""
+    __tablename__ = "subscription_plans"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    slug = db.Column(db.String(100), unique=True, nullable=False)
+    description = db.Column(db.Text, default="")
+    price = db.Column(db.Float, default=0)
+    currency = db.Column(db.String(10), default="USD")
+    billing_cycle = db.Column(db.String(20), default="monthly")  # monthly, yearly, lifetime
+    trial_days = db.Column(db.Integer, default=0)
+    features = db.Column(db.Text, default="")  # newline-separated bullet list shown on pricing page
+    chat_limit_daily = db.Column(db.Integer, default=0)  # 0 = unlimited
+    chat_limit_monthly = db.Column(db.Integer, default=0)
+    upload_limit_monthly = db.Column(db.Integer, default=0)
+    voice_limit_monthly = db.Column(db.Integer, default=0)
+    image_limit_monthly = db.Column(db.Integer, default=0)
+    api_limit_monthly = db.Column(db.Integer, default=0)
+    storage_limit_mb = db.Column(db.Integer, default=0)
+    token_limit_monthly = db.Column(db.Integer, default=0)
+    priority_speed = db.Column(db.Boolean, default=False)
+    allowed_models = db.Column(db.Text, default="")  # comma-separated model IDs; blank = all
+    is_active = db.Column(db.Boolean, default=True)
+    sort_order = db.Column(db.Integer, default=0)
+    created_at = db.Column(db.DateTime, default=utcnow)
+
+
+class UserSubscription(db.Model, DictAccessMixin):
+    """A user's current (or historical) subscription to a plan."""
+    __tablename__ = "user_subscriptions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    plan_id = db.Column(db.Integer, db.ForeignKey("subscription_plans.id", ondelete="SET NULL"), nullable=True)
+    status = db.Column(db.String(20), default="active")  # active, trialing, canceled, expired, past_due
+    started_at = db.Column(db.DateTime, default=utcnow)
+    trial_ends_at = db.Column(db.DateTime)
+    current_period_end = db.Column(db.DateTime)
+    canceled_at = db.Column(db.DateTime)
+
+    user = db.relationship("User", foreign_keys=[user_id])
+    plan = db.relationship("SubscriptionPlan", foreign_keys=[plan_id])
+
+
+class Invoice(db.Model, DictAccessMixin):
+    """A billing record — created on subscription purchase/renewal. For manual
+    payment methods, admin marks it paid by hand; for automated gateways, a
+    real integration would flip status via its webhook (not implemented here
+    — see PaymentMethod docstring)."""
+    __tablename__ = "invoices"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    plan_id = db.Column(db.Integer, db.ForeignKey("subscription_plans.id", ondelete="SET NULL"), nullable=True)
+    amount = db.Column(db.Float, default=0)
+    currency = db.Column(db.String(10), default="USD")
+    payment_method = db.Column(db.String(50), default="manual")
+    status = db.Column(db.String(20), default="pending")  # pending, paid, failed, refunded, canceled
+    reference = db.Column(db.String(200), default="")  # e.g. bank transfer reference, txn id
+    notes = db.Column(db.Text, default="")
+    created_at = db.Column(db.DateTime, default=utcnow, index=True)
+    paid_at = db.Column(db.DateTime)
+
+    user = db.relationship("User", foreign_keys=[user_id])
+    plan = db.relationship("SubscriptionPlan", foreign_keys=[plan_id])
+
+
+class PaymentMethod(db.Model, DictAccessMixin):
+    """
+    Admin-configurable payment method entries. IMPORTANT — read before wiring
+    a real gateway in: every method here creates a real, trackable Invoice
+    row when a user "pays" with it, and every method requires an ADMIN to
+    manually mark that invoice paid (there is no live card/PayPal/Stripe
+    charge processing or webhook-based auto-confirmation in this build —
+    that requires each provider's real SDK, live merchant credentials, and a
+    publicly-reachable webhook endpoint, none of which exist here).
+
+    For Bank Transfer, Wise, Crypto, JazzCash, and Easypaisa this manual
+    step is the NORMAL, expected flow even for a fully real integration
+    elsewhere (someone sends money, you confirm receipt) — nothing is
+    missing for those. For Stripe/PayPal/Payoneer specifically, a real
+    production integration would normally auto-confirm via their SDK/
+    webhooks instead of requiring an admin to eyeball each payment; that
+    automatic step is the piece NOT implemented here, and config_json's
+    "note" field says so for each of those three so it's visible in the
+    admin UI, not just in this comment.
+    """
+    __tablename__ = "payment_methods"
+
+    id = db.Column(db.Integer, primary_key=True)
+    method_key = db.Column(db.String(50), unique=True, nullable=False)
+    # stripe, paypal, bank_transfer, wise, manual, crypto, payoneer, jazzcash, easypaisa
+    display_name = db.Column(db.String(100), nullable=False)
+    is_enabled = db.Column(db.Boolean, default=False)
+    config_json = db.Column(db.Text, default="{}")  # instructions, account details, API config placeholders
+    sort_order = db.Column(db.Integer, default=0)

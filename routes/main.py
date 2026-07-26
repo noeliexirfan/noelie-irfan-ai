@@ -19,10 +19,22 @@ def landing():
 @main_bp.route("/chat/<int:chat_id>")
 @login_required
 def chat_home(chat_id=None):
+    from services import membership_service
+
+    allowed, reason = membership_service.can_access_chat(session["user_id"])
+    if not allowed:
+        flash(reason, "error")
+        return redirect(url_for("main.pricing"))
+
     user = get_user_by_id(session["user_id"])
     chats = get_user_chats(session["user_id"])
     user_settings = get_settings(session["user_id"])
     providers = available_providers()
+    provider_display_names = {
+        "openai": "OpenAI", "gemini": "Google Gemini", "openrouter": "OpenRouter",
+        "anthropic": "Anthropic", "deepseek": "DeepSeek", "groq": "Groq",
+        "mistral": "Mistral", "xai": "xAI", "perplexity": "Perplexity",
+    }
     return render_template(
         "index.html",
         user=user,
@@ -31,6 +43,7 @@ def chat_home(chat_id=None):
         settings=user_settings,
         provider_models=PROVIDER_MODELS,
         available_providers=providers,
+        provider_display_names=provider_display_names,
         app_name=current_app.config["APP_NAME"],
     )
 
@@ -123,4 +136,13 @@ def profile():
         return redirect(url_for("main.profile"))
 
     user = get_user_by_id(session["user_id"])
-    return render_template("profile.html", user=user)
+    from services import subscription_service, usage_enforcement_service
+
+    active_sub = subscription_service.get_active_subscription(session["user_id"])
+    invoices = subscription_service.get_user_invoices(session["user_id"])
+    plans = subscription_service.list_plans(active_only=True)
+    usage = usage_enforcement_service.get_usage_summary(session["user_id"])
+
+    return render_template(
+        "profile.html", user=user, active_subscription=active_sub, invoices=invoices, plans=plans, usage=usage,
+    )

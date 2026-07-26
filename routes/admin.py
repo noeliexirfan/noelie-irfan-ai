@@ -52,6 +52,18 @@ def ai_settings():
     return render_template("admin/ai_settings.html", admin_user=current_admin(), active_page="ai_settings")
 
 
+@admin_bp.route("/api-keys")
+@admin_required
+def api_keys():
+    return render_template("admin/api_keys.html", admin_user=current_admin(), active_page="api_keys")
+
+
+@admin_bp.route("/billing")
+@admin_required
+def billing():
+    return render_template("admin/billing.html", admin_user=current_admin(), active_page="billing")
+
+
 @admin_bp.route("/theme")
 @admin_required
 def theme():

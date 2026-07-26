@@ -32,6 +32,9 @@ def create_app():
     from routes.admin import admin_bp
     from routes.admin_api import admin_api_bp
     from routes.admin_cms_api import admin_cms_api_bp
+    from routes.admin_apikeys import admin_apikeys_bp
+    from routes.admin_billing import admin_billing_bp
+    from routes.checkout import checkout_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
@@ -41,6 +44,9 @@ def create_app():
     app.register_blueprint(admin_bp)
     app.register_blueprint(admin_api_bp)
     app.register_blueprint(admin_cms_api_bp)
+    app.register_blueprint(admin_apikeys_bp)
+    app.register_blueprint(admin_billing_bp)
+    app.register_blueprint(checkout_bp)
 
     # JSON API blueprints are exempted from Flask-WTF's form-based CSRF check.
     # They're consumed by same-origin fetch() calls from our own frontend, not
@@ -56,6 +62,9 @@ def create_app():
     csrf.exempt(api_files_bp)
     csrf.exempt(admin_api_bp)
     csrf.exempt(admin_cms_api_bp)
+    csrf.exempt(admin_apikeys_bp)
+    csrf.exempt(admin_billing_bp)
+    csrf.exempt(checkout_bp)
 
     @app.before_request
     def track_last_seen():
