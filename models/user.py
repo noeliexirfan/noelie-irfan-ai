@@ -1,9 +1,17 @@
 from werkzeug.security import generate_password_hash, check_password_hash
+from sqlalchemy.exc import IntegrityError
 from extensions import db
 from models.db_models import User, UserSettings
 import re
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class DuplicateUserError(Exception):
+    """Raised when a signup race loses to a concurrent request creating the
+    same username/email, after the pre-checks in validate_signup already
+    passed. Callers should show a normal "already taken" message, not a 500."""
+    pass
 
 
 def validate_signup(username, email, password):
@@ -30,9 +38,18 @@ def create_user(username, email, password, full_name="", role="user"):
         role=role,
     )
     db.session.add(user)
-    db.session.flush()  # get user.id before commit
+    try:
+        db.session.flush()  # get user.id before commit
+    except IntegrityError:
+        db.session.rollback()
+        raise DuplicateUserError("That username or email was just taken by another signup.")
+
     db.session.add(UserSettings(user_id=user.id))
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise DuplicateUserError("That username or email was just taken by another signup.")
     return user.id
 
 

@@ -163,6 +163,29 @@ landing page. Sign up for an account and start chatting.
 
 Any `git push` to your connected branch triggers an automatic redeploy on Render.
 
+## Critical Bug Fixes — this round
+
+- **`IntegrityError: UNIQUE constraint failed: settings.user_id`** (and the signup 500 it was
+  causing) — root cause: `create_user()` already inserts a `UserSettings` row for a new user,
+  but `get_settings()` independently inserted one too if it didn't see a row yet, with no
+  protection against both running for the same user (e.g. overlapping requests, a page load
+  racing signup's own insert). Fixed in two places: `models/settings.py:get_settings()` now
+  catches the `IntegrityError` from a losing race and re-reads the row the winner created,
+  instead of crashing; `models/user.py:create_user()` now catches the same class of race on
+  username/email uniqueness and raises a clean `DuplicateUserError` that `routes/auth.py`
+  turns into a normal "already taken" flash message instead of a 500. Verified directly against
+  the database layer (reproduced the raw `IntegrityError`, confirmed the fixed code recovers
+  without raising) and via a full signup-then-load-chat regression.
+- **Initial admin account** — bootstraps from `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD`
+  env vars (see `.env.example`, using `admin@gmail.com` as the example address per this
+  request). The bootstrap refuses passwords under 8 characters — a `1234`-style password is
+  not usable here, deliberately, since that gap would exist from the moment the app deploys
+  until someone happens to log in and change it. A new self-service endpoint,
+  `PATCH /admin/api/account`, lets the logged-in admin change both their email and password at
+  any time (requires the current password to confirm) — verified end-to-end: wrong current
+  password is rejected, a correct one lets email and password both change, and logging in
+  afterward with the new credentials works.
+
 ## Production Overhaul — this round's fixes
 
 **Fixed, real bugs, reproduced and confirmed resolved:**

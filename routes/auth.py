@@ -8,6 +8,7 @@ from models.user import (
     get_user_by_email,
     verify_password,
     get_user_by_id,
+    DuplicateUserError,
 )
 from extensions import db
 from services.ua_service import parse_request_ua
@@ -75,7 +76,12 @@ def signup():
                 flash(err, "error")
             return render_template("signup.html", form_data=request.form)
 
-        user_id = create_user(username, email, password, full_name)
+        try:
+            user_id = create_user(username, email, password, full_name)
+        except DuplicateUserError:
+            flash("That username or email was just taken — please try a different one.", "error")
+            return render_template("signup.html", form_data=request.form)
+
         session.clear()
         session["user_id"] = user_id
         session["username"] = username

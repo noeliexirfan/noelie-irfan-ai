@@ -197,6 +197,56 @@ def reset_user_password(user_id):
     return jsonify({"success": True})
 
 
+@admin_api_bp.route("/account", methods=["PATCH"])
+@admin_required
+def update_own_admin_account():
+    """
+    Lets the currently logged-in admin change THEIR OWN email and/or
+    password — this is how the initial bootstrap admin (see
+    services/bootstrap.py / INITIAL_ADMIN_EMAIL+PASSWORD) moves off those
+    initial credentials without a superadmin having to edit them via the
+    user-management endpoints. Requires the current password to make the
+    change, same as a normal account-security flow, so a hijacked session
+    alone can't silently take over the account's recovery email.
+    """
+    from werkzeug.security import check_password_hash
+    from models.user import get_user_by_email, EMAIL_RE
+
+    admin = current_admin()
+    data = request.get_json(silent=True) or {}
+
+    current_password = data.get("current_password", "")
+    if not current_password or not check_password_hash(admin.password_hash, current_password):
+        return jsonify({"error": "Current password is incorrect."}), 400
+
+    new_email = data.get("new_email", "").strip().lower()
+    new_password = data.get("new_password", "")
+
+    if not new_email and not new_password:
+        return jsonify({"error": "Provide a new email and/or a new password to change."}), 400
+
+    if new_email:
+        if not EMAIL_RE.match(new_email):
+            return jsonify({"error": "Please enter a valid email address."}), 400
+        existing = get_user_by_email(new_email)
+        if existing and existing.id != admin.id:
+            return jsonify({"error": "That email is already in use by another account."}), 400
+        admin.email = new_email
+
+    if new_password:
+        if len(new_password) < 8:
+            return jsonify({"error": "New password must be at least 8 characters."}), 400
+        admin.password_hash = generate_password_hash(new_password)
+
+    db.session.commit()
+    log_service.log_audit(
+        admin.id, "admin.self_update_account", "user", admin.id,
+        "email changed" if new_email else "" + (" password changed" if new_password else ""),
+        request.remote_addr,
+    )
+    return jsonify({"success": True, "email": admin.email})
+
+
 @admin_api_bp.route("/users/<int:user_id>", methods=["DELETE"])
 @superadmin_required
 def delete_user(user_id):
