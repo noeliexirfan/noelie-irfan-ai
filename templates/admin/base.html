@@ -47,6 +47,8 @@
 
       <div class="admin-nav-group-label">AI</div>
       <a href="{{ url_for('admin.ai_settings') }}" class="admin-nav-link {{ 'active' if active_page == 'ai_settings' }}">🤖 AI Providers</a>
+      <a href="{{ url_for('admin.api_keys') }}" class="admin-nav-link {{ 'active' if active_page == 'api_keys' }}">🔑 API Keys</a>
+      <a href="{{ url_for('admin.billing') }}" class="admin-nav-link {{ 'active' if active_page == 'billing' }}">💳 Billing &amp; Plans</a>
 
       <div class="admin-nav-group-label">System</div>
       <a href="{{ url_for('admin.logs') }}" class="admin-nav-link {{ 'active' if active_page == 'logs' }}">🧾 Logs</a>

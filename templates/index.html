@@ -60,14 +60,16 @@
   <main class="chat-main">
     <header class="chat-topbar">
       <div class="topbar-left">
-        <select id="providerSelect" class="model-select">
-          {% for p in ['openai', 'gemini', 'openrouter'] %}
-          <option value="{{ p }}" {% if not available_providers or p in available_providers %}{% else %}disabled{% endif %}>
-            {{ p|capitalize }}{% if p not in available_providers %} (no API key){% endif %}
-          </option>
-          {% endfor %}
-        </select>
-        <select id="modelSelect" class="model-select"></select>
+        <div class="model-selector-group">
+          <select id="providerSelect" class="model-select">
+            {% for p in provider_models.keys() %}
+            <option value="{{ p }}" {% if available_providers and p not in available_providers %}disabled{% endif %}>
+              {{ provider_display_names.get(p, p|capitalize) }}{% if available_providers and p not in available_providers %} (no key configured){% endif %}
+            </option>
+            {% endfor %}
+          </select>
+          <select id="modelSelect" class="model-select"></select>
+        </div>
       </div>
       <div class="topbar-right">
         <button class="icon-btn" id="topSettingsBtn" title="Chat settings">⚙️</button>

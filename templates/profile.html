@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Profile — {{ app_name }}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/admin/admin.css') }}">{% endblock %}
 {% block content %}
 <div class="aurora-bg"><div class="aurora-layer"></div><div class="grid-overlay"></div></div>
 <nav class="site-nav">
@@ -54,5 +54,147 @@
       <button type="submit" class="btn-auth-primary">Change password</button>
     </form>
   </div>
+  <div class="glass-card glow-border simple-card reveal in-view">
+    <h3>Your Subscription</h3>
+    {% if active_subscription and active_subscription.plan %}
+    <p><strong>{{ active_subscription.plan.name }}</strong> — {{ active_subscription.status }}</p>
+    <p class="muted">
+      {% if active_subscription.plan.price > 0 %}{{ active_subscription.plan.currency }} {{ active_subscription.plan.price }} / {{ active_subscription.plan.billing_cycle }}{% else %}Free plan{% endif %}
+      {% if active_subscription.current_period_end %} · renews {{ active_subscription.current_period_end.strftime('%b %d, %Y') }}{% endif %}
+    </p>
+    {% else %}
+    <p class="muted">You don't have an active plan yet.</p>
+    {% endif %}
+
+    <h3 style="margin-top:24px">Usage</h3>
+    <p class="muted">
+      Messages today: {{ usage.chats_today }}{% if usage.chats_today_limit %} / {{ usage.chats_today_limit }}{% else %} (unlimited){% endif %}<br>
+      Messages this month: {{ usage.chats_month }}{% if usage.chats_month_limit %} / {{ usage.chats_month_limit }}{% else %} (unlimited){% endif %}<br>
+      Uploads this month: {{ usage.uploads_month }}{% if usage.uploads_month_limit %} / {{ usage.uploads_month_limit }}{% else %} (unlimited){% endif %}
+    </p>
+
+    <h3 style="margin-top:24px">Available Plans</h3>
+    <div id="upgradePlansList"><p class="muted">Loading…</p></div>
+  </div>
+
+  <div class="glass-card glow-border simple-card reveal in-view">
+    <h3>Invoices &amp; Payment History</h3>
+    {% if invoices %}
+    <table style="width:100%; font-size: 14px;">
+      <thead><tr style="text-align:left; color: var(--text-tertiary); font-size:12px;">
+        <th style="padding:8px 0">Plan</th><th>Amount</th><th>Method</th><th>Status</th><th>Date</th>
+      </tr></thead>
+      <tbody>
+      {% for inv in invoices %}
+        <tr style="border-top: 1px solid var(--glass-border);">
+          <td style="padding:10px 0">{{ inv.plan.name if inv.plan else '—' }}</td>
+          <td>{{ inv.currency }} {{ inv.amount }}</td>
+          <td>{{ inv.payment_method }}</td>
+          <td>{{ inv.status }}</td>
+          <td class="muted">{{ inv.created_at.strftime('%b %d, %Y') }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">No invoices yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="admin-modal-overlay hidden" id="checkoutModal" style="position:fixed">
+    <div class="admin-modal">
+      <div class="admin-modal-header"><div class="admin-modal-title" id="checkoutPlanName">Upgrade</div><button class="admin-icon-btn" id="checkoutModalClose">&times;</button></div>
+      <div class="admin-modal-body">
+        <div class="admin-form-group">
+          <label>Payment method</label>
+          <select class="admin-select" id="checkoutPaymentMethod"></select>
+        </div>
+        <div id="checkoutMethodNote" class="admin-hint"></div>
+      </div>
+      <div class="admin-modal-footer">
+        <button class="admin-btn admin-btn-secondary" id="checkoutModalCancel">Cancel</button>
+        <button class="admin-btn admin-btn-primary" id="checkoutModalConfirm">Confirm</button>
+      </div>
+    </div>
+  </div>
 </main>
+<script>
+(function () {
+  let selectedPlanId = null;
+  let paymentMethods = [];
+
+  async function apiCall(path, opts) {
+    const res = await fetch(path, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {}));
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Request failed");
+    return data;
+  }
+
+  async function loadPlans() {
+    const el = document.getElementById("upgradePlansList");
+    try {
+      const data = await apiCall("/api/checkout/plans");
+      if (!data.plans.length) { el.innerHTML = '<p class="muted">No plans available.</p>'; return; }
+      el.innerHTML = data.plans.map((p) => `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-top:1px solid var(--glass-border);">
+          <div>
+            <strong>${p.name}</strong><br>
+            <span class="muted">${p.price > 0 ? `${p.currency} ${p.price}/${p.billing_cycle}` : "Free"}</span>
+          </div>
+          <button class="btn-auth-primary" style="width:auto;padding:8px 18px" data-choose-plan="${p.id}" data-plan-name="${p.name}">Choose</button>
+        </div>
+      `).join("");
+      el.querySelectorAll("[data-choose-plan]").forEach((btn) => {
+        btn.addEventListener("click", () => openCheckout(btn.dataset.choosePlan, btn.dataset.planName));
+      });
+    } catch (e) {
+      el.innerHTML = `<p class="muted">${e.message}</p>`;
+    }
+  }
+
+  const checkoutModal = document.getElementById("checkoutModal");
+
+  async function openCheckout(planId, planName) {
+    selectedPlanId = planId;
+    document.getElementById("checkoutPlanName").textContent = `Upgrade to ${planName}`;
+    try {
+      const data = await apiCall("/api/checkout/payment-methods");
+      paymentMethods = data.methods;
+      const select = document.getElementById("checkoutPaymentMethod");
+      select.innerHTML = paymentMethods.map((m) => `<option value="${m.method_key}">${m.display_name}</option>`).join("");
+      updateMethodNote();
+      select.onchange = updateMethodNote;
+    } catch (e) {
+      paymentMethods = [];
+    }
+    checkoutModal.classList.remove("hidden");
+  }
+
+  function updateMethodNote() {
+    const key = document.getElementById("checkoutPaymentMethod").value;
+    const method = paymentMethods.find((m) => m.method_key === key);
+    const noteEl = document.getElementById("checkoutMethodNote");
+    noteEl.textContent = (method && (method.config.note || method.config.instructions)) || "";
+  }
+
+  document.getElementById("checkoutModalClose").addEventListener("click", () => checkoutModal.classList.add("hidden"));
+  document.getElementById("checkoutModalCancel").addEventListener("click", () => checkoutModal.classList.add("hidden"));
+  document.getElementById("checkoutModalConfirm").addEventListener("click", async () => {
+    try {
+      const paymentMethod = document.getElementById("checkoutPaymentMethod").value || "manual";
+      const data = await apiCall("/api/checkout", {
+        method: "POST",
+        body: JSON.stringify({ plan_id: selectedPlanId, payment_method: paymentMethod }),
+      });
+      alert(data.message || (data.activated_immediately ? "Plan activated!" : "Invoice created."));
+      checkoutModal.classList.add("hidden");
+      window.location.reload();
+    } catch (e) {
+      alert(e.message);
+    }
+  });
+
+  loadPlans();
+})();
+</script>
 {% endblock %}

@@ -476,15 +476,22 @@
     closeDeleteModal();
   });
 
+  const PROVIDER_DISPLAY_NAMES = {
+    openai: "OpenAI", gemini: "Google Gemini", openrouter: "OpenRouter",
+    anthropic: "Anthropic", deepseek: "DeepSeek", groq: "Groq",
+    mistral: "Mistral", xai: "xAI", perplexity: "Perplexity",
+  };
+
   // ---------- Settings modal ----------
   function openSettingsModal() {
     populateModelSelect($("settingsProvider").parentElement.querySelector("#settingsModel"), state.settings.provider);
     const provSelect = $("settingsProvider");
     provSelect.innerHTML = "";
-    ["openai", "gemini", "openrouter"].forEach((p) => {
+    Object.keys(state.providerModels).forEach((p) => {
       const opt = document.createElement("option");
       opt.value = p;
-      opt.textContent = p.charAt(0).toUpperCase() + p.slice(1) + (state.availableProviders.includes(p) ? "" : " (no API key)");
+      const label = PROVIDER_DISPLAY_NAMES[p] || (p.charAt(0).toUpperCase() + p.slice(1));
+      opt.textContent = label + (state.availableProviders.includes(p) ? "" : " (no key configured)");
       if (!state.availableProviders.includes(p)) opt.disabled = true;
       provSelect.appendChild(opt);
     });

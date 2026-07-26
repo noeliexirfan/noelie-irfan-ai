@@ -1,0 +1,140 @@
+{% extends "admin/base.html" %}
+{% block title %}Billing &amp; Plans{% endblock %}
+{% block page_title %}Billing &amp; Plans{% endblock %}
+{% block content %}
+
+<div class="admin-search-row" style="margin-bottom:20px">
+  <button class="admin-btn admin-btn-secondary billing-tab-btn active" data-tab="plans">Subscription Plans</button>
+  <button class="admin-btn admin-btn-secondary billing-tab-btn" data-tab="invoices">Invoices</button>
+  <button class="admin-btn admin-btn-secondary billing-tab-btn" data-tab="payments">Payment Methods</button>
+  <button class="admin-btn admin-btn-secondary billing-tab-btn" data-tab="membership">Membership &amp; Invites</button>
+</div>
+
+<div class="admin-panel billing-tab-panel" id="billingtab-plans">
+  <div class="admin-panel-header">
+    <div>
+      <div class="admin-panel-title">Subscription Plans</div>
+      <div class="admin-panel-sub">Shown on the Pricing page. Limits of 0 mean unlimited for that dimension.</div>
+    </div>
+    <button class="admin-btn admin-btn-primary" id="addPlanBtn">+ Add Plan</button>
+  </div>
+  <div id="plansList"><div class="admin-loading">Loading…</div></div>
+</div>
+
+<div class="admin-panel billing-tab-panel hidden" id="billingtab-invoices">
+  <div class="admin-panel-header">
+    <div class="admin-panel-title">Invoices</div>
+    <select class="admin-select" id="invoiceStatusFilter" style="width:auto">
+      <option value="">All statuses</option>
+      <option value="pending">Pending</option>
+      <option value="paid">Paid</option>
+      <option value="failed">Failed</option>
+      <option value="refunded">Refunded</option>
+    </select>
+  </div>
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead><tr><th>User</th><th>Plan</th><th>Amount</th><th>Method</th><th>Status</th><th>Created</th><th></th></tr></thead>
+      <tbody id="invoicesTableBody"><tr><td colspan="7" class="admin-loading">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="admin-panel billing-tab-panel hidden" id="billingtab-payments">
+  <div class="admin-panel-header">
+    <div>
+      <div class="admin-panel-title">Payment Methods</div>
+      <div class="admin-panel-sub">Enable the methods you accept. Stripe/PayPal/Wise/Payoneer require real merchant credentials and are configuration-only here — see the note on each. Bank Transfer, Manual, and Crypto work as real "admin confirms payment" flows today.</div>
+    </div>
+  </div>
+  <div id="paymentMethodsList"><div class="admin-loading">Loading…</div></div>
+</div>
+
+<div class="admin-panel billing-tab-panel hidden" id="billingtab-membership">
+  <div class="admin-panel-header"><div class="admin-panel-title">Membership Mode</div></div>
+  <div class="admin-form-group">
+    <label>Who can access chat?</label>
+    <select class="admin-select" id="membershipMode">
+      <option value="login_required">Anyone with an account (default)</option>
+      <option value="premium_only">Paid subscribers only</option>
+      <option value="invite_only">Invite-only signup</option>
+    </select>
+  </div>
+  <div class="admin-form-group"><label>Message shown when premium is required</label><textarea class="admin-textarea" id="premiumMessage"></textarea></div>
+  <div class="admin-form-group"><label>Message shown when invite is required</label><textarea class="admin-textarea" id="inviteMessage"></textarea></div>
+  <button class="admin-btn admin-btn-primary" id="saveMembershipBtn">Save Membership Settings</button>
+
+  <div class="admin-panel-header" style="margin-top:24px"><div class="admin-panel-title">Invite Codes</div>
+    <button class="admin-btn admin-btn-primary admin-btn-sm" id="addInviteBtn">+ Generate Code</button>
+  </div>
+  <div id="inviteCodesList"><div class="admin-loading">Loading…</div></div>
+</div>
+
+<div class="admin-modal-overlay hidden" id="planModal">
+  <div class="admin-modal" style="max-width:640px">
+    <div class="admin-modal-header">
+      <div class="admin-modal-title" id="planModalTitle">Add Plan</div>
+      <button class="admin-icon-btn" id="planModalClose">&times;</button>
+    </div>
+    <div class="admin-modal-body">
+      <div class="admin-grid-2">
+        <div class="admin-form-group"><label>Name</label><input class="admin-input" id="planName"></div>
+        <div class="admin-form-group"><label>Slug (URL-safe id)</label><input class="admin-input" id="planSlug" placeholder="pro"></div>
+      </div>
+      <div class="admin-form-group"><label>Description</label><textarea class="admin-textarea" id="planDescription"></textarea></div>
+      <div class="admin-grid-2">
+        <div class="admin-form-group"><label>Price</label><input type="number" step="0.01" class="admin-input" id="planPrice" value="0"></div>
+        <div class="admin-form-group"><label>Currency</label>
+          <select class="admin-select" id="planCurrency">
+            <option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option>
+          </select>
+        </div>
+        <div class="admin-form-group"><label>Billing cycle</label>
+          <select class="admin-select" id="planBillingCycle">
+            <option value="monthly">Monthly</option><option value="yearly">Yearly</option><option value="lifetime">Lifetime</option>
+          </select>
+        </div>
+        <div class="admin-form-group"><label>Free trial (days, 0 = none)</label><input type="number" class="admin-input" id="planTrialDays" value="0"></div>
+      </div>
+      <div class="admin-form-group"><label>Features (one per line, shown as bullets)</label><textarea class="admin-textarea" id="planFeatures" placeholder="Access to all models&#10;Priority speed&#10;Unlimited chats"></textarea></div>
+      <div class="admin-grid-2">
+        <div class="admin-form-group"><label>Chat limit / day (0 = unlimited)</label><input type="number" class="admin-input" id="planChatDaily" value="0"></div>
+        <div class="admin-form-group"><label>Chat limit / month (0 = unlimited)</label><input type="number" class="admin-input" id="planChatMonthly" value="0"></div>
+        <div class="admin-form-group"><label>Uploads / month (0 = unlimited)</label><input type="number" class="admin-input" id="planUploadLimit" value="0"></div>
+        <div class="admin-form-group"><label>Voice uses / month (0 = unlimited)</label><input type="number" class="admin-input" id="planVoiceLimit" value="0"></div>
+        <div class="admin-form-group"><label>Image uses / month (0 = unlimited)</label><input type="number" class="admin-input" id="planImageLimit" value="0"></div>
+        <div class="admin-form-group"><label>API calls / month (0 = unlimited)</label><input type="number" class="admin-input" id="planApiLimit" value="0"></div>
+        <div class="admin-form-group"><label>Storage (MB, 0 = unlimited)</label><input type="number" class="admin-input" id="planStorageLimit" value="0"></div>
+        <div class="admin-form-group"><label>Tokens / month (0 = unlimited)</label><input type="number" class="admin-input" id="planTokenLimit" value="0"></div>
+      </div>
+      <div class="admin-form-group"><label>Allowed models (comma-separated model IDs; blank = all models)</label><input class="admin-input" id="planAllowedModels"></div>
+      <div class="admin-toggle-row"><span class="admin-toggle-row-label">Priority response speed</span><label class="admin-toggle"><input type="checkbox" id="planPrioritySpeed"><span class="admin-toggle-slider"></span></label></div>
+      <div class="admin-toggle-row"><span class="admin-toggle-row-label">Active (visible on pricing page)</span><label class="admin-toggle"><input type="checkbox" id="planActive" checked><span class="admin-toggle-slider"></span></label></div>
+      <div class="admin-form-group"><label>Sort order</label><input type="number" class="admin-input" id="planSortOrder" value="0"></div>
+    </div>
+    <div class="admin-modal-footer">
+      <button class="admin-btn admin-btn-danger hidden" id="planDeleteBtn" style="margin-right:auto">Delete</button>
+      <button class="admin-btn admin-btn-secondary" id="planModalCancel">Cancel</button>
+      <button class="admin-btn admin-btn-primary" id="planModalSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="admin-modal-overlay hidden" id="inviteModal">
+  <div class="admin-modal modal-sm">
+    <div class="admin-modal-header"><div class="admin-modal-title">Generate Invite Code</div><button class="admin-icon-btn" id="inviteModalClose">&times;</button></div>
+    <div class="admin-modal-body">
+      <div class="admin-form-group"><label>Code (leave blank to auto-generate)</label><input class="admin-input" id="inviteCodeInput"></div>
+      <div class="admin-form-group"><label>Max uses</label><input type="number" class="admin-input" id="inviteMaxUses" value="1"></div>
+    </div>
+    <div class="admin-modal-footer">
+      <button class="admin-btn admin-btn-secondary" id="inviteModalCancel">Cancel</button>
+      <button class="admin-btn admin-btn-primary" id="inviteModalSave">Generate</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/admin/billing.js') }}"></script>
+{% endblock %}
