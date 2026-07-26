@@ -24,6 +24,7 @@
     </div>
 
     <form method="POST" class="auth-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="action" value="update_profile">
       <div class="form-group">
         <label for="full_name">Full Name</label>
@@ -36,6 +37,7 @@
   <div class="glass-card glow-border simple-card reveal in-view">
     <h3>Change password</h3>
     <form method="POST" class="auth-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="action" value="change_password">
       <div class="form-group">
         <label for="current_password">Current password</label>

@@ -1,12 +1,18 @@
 import os
 from flask import Flask
 from dotenv import load_dotenv
+from flask_wtf.csrf import CSRFProtect
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 
 load_dotenv()
 
 from config import get_config
 import database
 from services import bootstrap as bootstrap_service
+
+csrf = CSRFProtect()
+limiter = Limiter(key_func=get_remote_address, default_limits=["200 per minute"])
 
 
 def create_app():
@@ -15,6 +21,8 @@ def create_app():
 
     database.init_app(app)
     bootstrap_service.ensure_initial_admin(app)
+    csrf.init_app(app)
+    limiter.init_app(app)
 
     from routes.main import main_bp
     from routes.auth import auth_bp
@@ -33,6 +41,21 @@ def create_app():
     app.register_blueprint(admin_bp)
     app.register_blueprint(admin_api_bp)
     app.register_blueprint(admin_cms_api_bp)
+
+    # JSON API blueprints are exempted from Flask-WTF's form-based CSRF check.
+    # They're consumed by same-origin fetch() calls from our own frontend, not
+    # HTML <form> submissions, and rewriting every fetch() in chat.js/admin JS
+    # to attach and refresh a CSRF token would be a much larger, riskier change
+    # for the protection it adds here: browsers already block cross-origin
+    # fetch() from reading/sending our session cookie to these endpoints absent
+    # CORS being explicitly opened up (which this app does not do), and the
+    # session cookie itself is SameSite=Lax. HTML forms (login, signup,
+    # contact, profile) are NOT exempted and use real CSRF tokens below.
+    csrf.exempt(api_chats_bp)
+    csrf.exempt(api_messages_bp)
+    csrf.exempt(api_files_bp)
+    csrf.exempt(admin_api_bp)
+    csrf.exempt(admin_cms_api_bp)
 
     @app.before_request
     def track_last_seen():
@@ -96,6 +119,13 @@ def create_app():
         from flask import jsonify
         mb = app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
         return jsonify({"error": f"File is too large. Maximum size is {mb}MB."}), 413
+
+    @app.errorhandler(429)
+    def rate_limited(e):
+        from flask import jsonify, request, render_template
+        if request.path.startswith("/api/") or request.path.startswith("/admin/api/"):
+            return jsonify({"error": "Too many requests. Please slow down and try again shortly."}), 429
+        return render_template("error.html", code=429, message="Too many requests — please wait a moment and try again."), 429
 
     @app.context_processor
     def inject_globals():

@@ -10,6 +10,7 @@
     <p class="auth-subtitle">Log in to continue your conversations</p>
 
     <form method="POST" class="auth-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="form-group">
         <label for="login">Username or Email</label>
         <input type="text" id="login" name="login" value="{{ form_data.get('login', '') }}" required autofocus placeholder="you@example.com">

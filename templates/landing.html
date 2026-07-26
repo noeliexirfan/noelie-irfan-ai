@@ -21,7 +21,7 @@
       {{ cms.hero_subtitle or "The Next Generation AI Assistant Built For Everyone." }}
     </p>
     <div class="hero-actions reveal stagger-3">
-      <a href="{{ url_for('auth.signup') }}" class="btn-hero-primary glow-border">{{ cms.hero_cta_primary_label or "Start Chat" }}</a>
+      <a href="{{ url_for('main.chat_home') if session.get('user_id') else url_for('auth.signup') }}" class="btn-hero-primary glow-border">{{ cms.hero_cta_primary_label or "Start Chat" }}</a>
       <a href="{{ url_for('main.about') }}" class="btn-hero-secondary">{{ cms.hero_cta_secondary_label or "Learn More" }}</a>
       <a href="{{ url_for('main.landing') }}#features" class="btn-hero-secondary">Features</a>
     </div>
@@ -98,9 +98,15 @@
 
   <section class="cta-band reveal">
     <div class="cta-band-inner glass-card glow-border">
+      {% if session.get('user_id') %}
+      <h2>Ready to pick up where you left off?</h2>
+      <p>Jump back into your conversations with {{ app_name }}.</p>
+      <a href="{{ url_for('main.chat_home') }}" class="btn-hero-primary">Go to Chat</a>
+      {% else %}
       <h2>Ready to start a conversation?</h2>
       <p>Create your free account and chat with your intelligent AI assistant in seconds.</p>
       <a href="{{ url_for('auth.signup') }}" class="btn-hero-primary">Start Chat</a>
+      {% endif %}
     </div>
   </section>
 </main>

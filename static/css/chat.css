@@ -715,3 +715,26 @@ input[type="range"] {
 /* Modals: slightly stronger glass for chat context */
 .modal { backdrop-filter: blur(28px) saturate(160%); }
 
+/* Provider error card — replaces raw error text in the chat stream */
+.provider-error-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 93, 122, 0.08);
+  border: 1px solid rgba(255, 93, 122, 0.25);
+}
+.provider-error-icon { font-size: 20px; line-height: 1; flex-shrink: 0; }
+.provider-error-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+.provider-error-message {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+

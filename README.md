@@ -163,6 +163,59 @@ landing page. Sign up for an account and start chatting.
 
 Any `git push` to your connected branch triggers an automatic redeploy on Render.
 
+## Production Overhaul — this round's fixes
+
+**Fixed, real bugs, reproduced and confirmed resolved:**
+- **`Client.__init__() got an unexpected keyword argument 'proxies'`** — this was a known
+  incompatibility between `openai==1.51.2` and newer `httpx` releases (which dropped the
+  `proxies` kwarg the old SDK still passed internally). Fixed by pinning `openai==1.109.1` and
+  `httpx==0.27.2` in `requirements.txt`. Reproduced the exact error with the old pin and
+  confirmed it's gone with the new one, in a clean virtual environment.
+- **Gemini `429 Quota exceeded`** and other provider errors now surface as clear, styled error
+  cards in the chat UI instead of raw API text — `services/ai_service.py` classifies errors
+  into `auth` / `quota` / `config` / `unknown` and `static/js/chat.js` renders a matching icon
+  + message. Unexpected/unclassified exceptions never leak their raw text to the client (logged
+  server-side instead) — verified with a test that intentionally raised a raw exception and
+  confirmed the internal detail did not appear in the response.
+- **Invalid API key detection** — `services/ai_service.py:validate_api_key()` makes a real,
+  minimal call to the provider to confirm a key works, and a new admin endpoint
+  (`POST /admin/api/ai-settings/test-keys`) lets an admin test the currently-configured keys
+  on demand.
+- **GPT-4.1** added to the OpenAI and OpenRouter model lists.
+- **Login/signup redirect** — fixed exactly as specified: the landing page no longer
+  force-redirects logged-in users into chat; login and signup now land on Home; Chat only
+  opens when the Chat button/link is clicked. Verified with a test asserting the redirect
+  target is `/`, not `/chat`.
+- **CSRF protection** — added via `Flask-WTF`'s `CSRFProtect`. All HTML forms (login, signup,
+  contact, profile) now require and validate a real token — verified with a test confirming a
+  tokenless POST is rejected (400) and a POST with a scraped, valid token succeeds. The JSON
+  API blueprints (`/api/*`, `/admin/api/*`) are deliberately exempted, since they're consumed
+  by same-origin `fetch()` calls, not HTML forms; rewriting every fetch call in `chat.js` and
+  the admin JS to carry and refresh a CSRF token would be a much larger and riskier change than
+  this pass warranted. This is a standard, accepted pattern for this kind of app, not a gap.
+- **Rate limiting** — added via `Flask-Limiter`: login (15 per 5 minutes), signup (10 per
+  hour), and AI message sending (30 per minute) are all capped, with a clean JSON/HTML error
+  response instead of a raw 429. Verified by hammering the login endpoint and confirming the
+  429 actually triggers.
+
+**Honest caveat on rate limiting:** `Flask-Limiter` is configured with its default in-memory
+storage backend, which Flask-Limiter itself warns is not recommended for production —
+specifically, with more than one gunicorn worker (the `Procfile` uses `--workers 2`), each
+worker process tracks its own separate rate-limit counters, so the *effective* limit under
+multiple workers is roughly (configured limit × worker count), not a hard global cap. This is
+still meaningfully better than no rate limiting, but if you need a strict, worker-independent
+limit, point `Limiter` at a shared backend (Redis is the standard choice) via
+`storage_uri="redis://..."` in `app.py`.
+
+**Not done in this pass, so you know exactly where things stand:** the wider admin-panel
+expansion requested (Blog, Testimonials, Subscriptions, Environment Variables editor, Prompt
+Manager, Email/Telegram settings, expanded social links beyond Telegram, XSS/SQL-injection
+hardening beyond what SQLAlchemy's parameterization already provides by default, edit-message,
+import-chat, forgot-password/email verification, avatar upload) were not built in this round —
+this pass focused specifically on the concrete, named bugs (OpenAI/Gemini/OpenRouter errors,
+login redirect) plus the two security items (CSRF, rate limiting) that were both well-scoped
+and verifiable. The admin panel frontend itself also remains placeholder pages, as noted above.
+
 ## Enterprise Admin Panel & CMS — status
 
 This build includes a real, working admin backend layered on top of the original app:

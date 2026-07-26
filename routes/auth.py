@@ -12,6 +12,7 @@ from models.user import (
 from extensions import db
 from services.ua_service import parse_request_ua
 from services.log_service import log_login, notify_new_user
+from app import limiter
 import functools
 
 auth_bp = Blueprint("auth", __name__)
@@ -49,9 +50,10 @@ def _record_successful_login(user_id):
 
 
 @auth_bp.route("/signup", methods=["GET", "POST"])
+@limiter.limit("10 per hour", methods=["POST"])
 def signup():
     if session.get("user_id"):
-        return redirect(url_for("main.chat_home"))
+        return redirect(url_for("main.landing"))
 
     if request.method == "POST":
         username = request.form.get("username", "").strip()
@@ -81,15 +83,16 @@ def signup():
         _record_successful_login(user_id)
         notify_new_user(username)
         flash("Welcome! Your account has been created.", "success")
-        return redirect(url_for("main.chat_home"))
+        return redirect(url_for("main.landing"))
 
     return render_template("signup.html", form_data={})
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
+@limiter.limit("15 per 5 minutes", methods=["POST"])
 def login():
     if session.get("user_id"):
-        return redirect(url_for("main.chat_home"))
+        return redirect(url_for("main.landing"))
 
     if request.method == "POST":
         login_field = request.form.get("login", "").strip()
@@ -117,7 +120,7 @@ def login():
         next_url = request.args.get("next")
         if next_url and next_url.startswith("/"):
             return redirect(next_url)
-        return redirect(url_for("main.chat_home"))
+        return redirect(url_for("main.landing"))
 
     return render_template("login.html", form_data={})
 

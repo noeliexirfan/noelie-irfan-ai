@@ -298,6 +298,34 @@ def update_ai_settings():
     return jsonify({"settings": {key: cms_service.get(key) for key, _ in AI_SETTINGS_KEYS}})
 
 
+@admin_cms_api_bp.route("/ai-settings/test-keys", methods=["POST"])
+@admin_required
+def test_api_keys():
+    """
+    Tests the CURRENTLY CONFIGURED (env var) API keys against the real
+    provider APIs with a minimal, cheap call — this is how an admin finds out
+    a key is invalid/expired/revoked before a user hits it mid-conversation.
+    Does not accept or store new keys (see update_api_keys for why).
+    """
+    from services.ai_service import validate_api_key
+
+    results = {}
+    for provider, config_key in (
+        ("openai", "OPENAI_API_KEY"),
+        ("gemini", "GEMINI_API_KEY"),
+        ("openrouter", "OPENROUTER_API_KEY"),
+    ):
+        api_key = current_app.config.get(config_key)
+        if not api_key:
+            results[provider] = {"configured": False, "valid": None, "message": "No API key configured."}
+            continue
+        is_valid, message = validate_api_key(provider, api_key)
+        results[provider] = {"configured": True, "valid": is_valid, "message": message}
+
+    log_service.log_audit(current_admin().id, "ai_settings.test_keys", "config", None, None, request.remote_addr)
+    return jsonify({"results": results})
+
+
 @admin_cms_api_bp.route("/ai-settings/api-keys", methods=["PATCH"])
 @superadmin_required
 def update_api_keys():

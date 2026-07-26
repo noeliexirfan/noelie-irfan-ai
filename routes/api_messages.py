@@ -7,6 +7,7 @@ from models.file import get_chat_files
 from services.ai_service import stream_chat_completion, ProviderError
 from services.emotion_engine import detect_emotion, get_emotion_guidance
 from services import cms_service
+from app import limiter
 
 api_messages_bp = Blueprint("api_messages", __name__, url_prefix="/api")
 
@@ -143,14 +144,17 @@ def _sse_stream(chat_id, user_id, provider, model, temperature, max_tokens, top_
         except ProviderError as e:
             from services.log_service import log_error
             log_error("ai_provider", str(e))
-            yield f"data: {json.dumps({'type': 'error', 'content': str(e)})}\n\n"
+            error_type = getattr(e, "error_type", "unknown")
+            yield f"data: {json.dumps({'type': 'error', 'content': str(e), 'error_type': error_type})}\n\n"
             return
         except GeneratorExit:
             raise
         except Exception as e:
             from services.log_service import log_error
             log_error("ai_provider", str(e), exc=e)
-            yield f"data: {json.dumps({'type': 'error', 'content': f'Unexpected error: {str(e)}'})}\n\n"
+            # Never leak raw exception text to the client — log it server-side,
+            # show a generic, safe message to the user instead.
+            yield f"data: {json.dumps({'type': 'error', 'content': 'Something went wrong while generating a response. Please try again.', 'error_type': 'unknown'})}\n\n"
             return
 
         if full_response.strip():
@@ -167,6 +171,7 @@ def _sse_stream(chat_id, user_id, provider, model, temperature, max_tokens, top_
 
 @api_messages_bp.route("/chats/<int:chat_id>/messages", methods=["POST"])
 @login_required
+@limiter.limit("30 per minute")
 def send_message(chat_id):
     chat = get_chat(chat_id, session["user_id"])
     if chat is None:

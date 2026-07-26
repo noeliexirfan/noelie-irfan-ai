@@ -388,6 +388,31 @@
     return div.innerHTML;
   }
 
+  const PROVIDER_ERROR_COPY = {
+    auth: { icon: "🔑", title: "Provider not configured correctly" },
+    quota: { icon: "⏳", title: "Rate limit or quota reached" },
+    config: { icon: "⚙️", title: "Provider unavailable" },
+    unknown: { icon: "⚠️", title: "Something went wrong" },
+  };
+
+  function renderProviderErrorCard(message, errorType) {
+    const copy = PROVIDER_ERROR_COPY[errorType] || PROVIDER_ERROR_COPY.unknown;
+    return `
+      <div class="provider-error-card">
+        <div class="provider-error-icon">${copy.icon}</div>
+        <div class="provider-error-body">
+          <div class="provider-error-title">${copy.title}</div>
+          <div class="provider-error-message">${escapeHtml(message)}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function providerErrorToastMessage(errorType) {
+    const copy = PROVIDER_ERROR_COPY[errorType] || PROVIDER_ERROR_COPY.unknown;
+    return copy.title;
+  }
+
   // ---------- Rename modal ----------
   let renameTargetId = null;
   function openRenameModal(chatId, currentTitle) {
@@ -811,8 +836,8 @@
             scrollToBottom();
           } else if (evt.type === "error") {
             if (firstChunk) aiBubble.innerHTML = "";
-            aiBubble.innerHTML = `<span style="color: var(--error)">⚠️ ${escapeHtml(evt.content)}</span>`;
-            toast(evt.content, "error");
+            aiBubble.innerHTML = renderProviderErrorCard(evt.content, evt.error_type);
+            toast(providerErrorToastMessage(evt.error_type), "error");
           } else if (evt.type === "done") {
             aiRow.classList.remove("streaming");
           }

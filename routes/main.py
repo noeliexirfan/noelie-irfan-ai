@@ -11,8 +11,6 @@ main_bp = Blueprint("main", __name__)
 
 @main_bp.route("/")
 def landing():
-    if session.get("user_id"):
-        return redirect(url_for("main.chat_home"))
     return render_template("landing.html", app_name=current_app.config["APP_NAME"],
                             tagline=current_app.config["APP_TAGLINE"])
 
