@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Profile — {{ app_name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">{% endblock %}
+{% block content %}
+<div class="aurora-bg"><div class="aurora-layer"></div><div class="grid-overlay"></div></div>
+<nav class="site-nav">
+  <div class="site-nav-inner">
+    <a href="{{ url_for('main.chat_home') }}" class="brand"><span class="brand-icon">✨</span><span class="brand-text">{{ app_name }}</span></a>
+    <div class="nav-links">
+      <a href="{{ url_for('main.chat_home') }}" class="nav-btn-ghost">Back to chat</a>
+    </div>
+  </div>
+</nav>
+<main class="simple-page">
+  <h1 class="reveal in-view">Your profile</h1>
+
+  <div class="glass-card glow-border simple-card reveal in-view">
+    <div class="profile-avatar-row">
+      <div class="avatar avatar-lg">{{ (user.full_name or user.username)[:2].upper() }}</div>
+      <div>
+        <h3>{{ user.username }}</h3>
+        <p class="muted">{{ user.email }}</p>
+      </div>
+    </div>
+
+    <form method="POST" class="auth-form">
+      <input type="hidden" name="action" value="update_profile">
+      <div class="form-group">
+        <label for="full_name">Full Name</label>
+        <input type="text" id="full_name" name="full_name" value="{{ user.full_name }}">
+      </div>
+      <button type="submit" class="btn-auth-primary">Save profile</button>
+    </form>
+  </div>
+
+  <div class="glass-card glow-border simple-card reveal in-view">
+    <h3>Change password</h3>
+    <form method="POST" class="auth-form">
+      <input type="hidden" name="action" value="change_password">
+      <div class="form-group">
+        <label for="current_password">Current password</label>
+        <input type="password" id="current_password" name="current_password" required>
+      </div>
+      <div class="form-group">
+        <label for="new_password">New password</label>
+        <input type="password" id="new_password" name="new_password" required>
+      </div>
+      <div class="form-group">
+        <label for="confirm_new_password">Confirm new password</label>
+        <input type="password" id="confirm_new_password" name="confirm_new_password" required>
+      </div>
+      <button type="submit" class="btn-auth-primary">Change password</button>
+    </form>
+  </div>
+</main>
+{% endblock %}

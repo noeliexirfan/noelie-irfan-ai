@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Privacy Policy — {{ app_name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">{% endblock %}
+{% block content %}
+<div class="aurora-bg"><div class="aurora-layer"></div><div class="grid-overlay"></div></div>
+
+{% include "partials/nav.html" %}
+
+<main class="simple-page">
+  <h1>Privacy Policy</h1>
+  <div class="glass-card simple-card">
+    <p><strong>Last updated:</strong> 2026</p>
+    <p>{{ app_name }} stores your account information (username, email, hashed password) and
+    your chat history in a database tied to your account, so you can return to previous
+    conversations.</p>
+    <p>Messages you send may be transmitted to the AI provider you select (OpenAI, Google
+    Gemini, or OpenRouter) in order to generate a response, subject to that provider's own
+    data handling terms.</p>
+    <p>Files you upload are stored to allow the assistant to reference their contents during
+    your conversation. We do not sell your data to third parties.</p>
+    <p>You may request deletion of your account and associated data at any time by contacting
+    us through the Contact page.</p>
+  </div>
+</main>
+
+{% include "partials/footer.html" %}
+{% endblock %}

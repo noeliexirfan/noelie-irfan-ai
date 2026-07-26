@@ -1,0 +1,16 @@
+{
+  "name": "Noelie × Irfan AI",
+  "short_name": "Noelie × Irfan",
+  "description": "The Future of Intelligent Conversation.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#06070d",
+  "theme_color": "#06070d",
+  "icons": [
+    {
+      "src": "/static/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

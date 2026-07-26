@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Sign up — {{ app_name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">{% endblock %}
+{% block content %}
+<div class="aurora-bg"><div class="aurora-layer"></div><div class="grid-overlay"></div></div>
+<div class="auth-wrapper">
+  <div class="auth-card glass-card glow-border reveal-scale in-view">
+    <a href="{{ url_for('main.landing') }}" class="auth-brand">✨ {{ app_name }}</a>
+    <h1 class="auth-title">Create your account</h1>
+    <p class="auth-subtitle">Start chatting with your intelligent AI assistant</p>
+
+    <form method="POST" class="auth-form">
+      <div class="form-group">
+        <label for="full_name">Full Name</label>
+        <input type="text" id="full_name" name="full_name" value="{{ form_data.get('full_name', '') }}" placeholder="Jane Doe">
+      </div>
+      <div class="form-group">
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" value="{{ form_data.get('username', '') }}" required autofocus placeholder="janedoe">
+      </div>
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" value="{{ form_data.get('email', '') }}" required placeholder="you@example.com">
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <div class="password-field">
+          <input type="password" id="password" name="password" required placeholder="At least 8 characters">
+          <button type="button" class="toggle-pw" data-target="password">👁</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="confirm_password">Confirm Password</label>
+        <div class="password-field">
+          <input type="password" id="confirm_password" name="confirm_password" required placeholder="Repeat password">
+          <button type="button" class="toggle-pw" data-target="confirm_password">👁</button>
+        </div>
+      </div>
+      <button type="submit" class="btn-auth-primary">Create account</button>
+    </form>
+
+    <p class="auth-switch">Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{{ url_for('static', filename='js/auth.js') }}"></script>{% endblock %}

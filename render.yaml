@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: noelie-irfan-ai
+    env: python
+    plan: free
+    buildCommand: "pip install -r requirements.txt"
+    startCommand: "gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120"
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: FLASK_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: INITIAL_ADMIN_EMAIL
+        sync: false
+      - key: INITIAL_ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_SESSION_TIMEOUT_MINUTES
+        value: "60"
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: DEFAULT_PROVIDER
+        value: openai
+      - key: DEFAULT_MODEL
+        value: gpt-4o-mini
+      - key: DEFAULT_TEMPERATURE
+        value: "0.7"
+      - key: DEFAULT_MAX_TOKENS
+        value: "2048"
+    disk:
+      name: noelie-irfan-data
+      mountPath: /opt/render/project/src/instance
+      sizeGB: 1

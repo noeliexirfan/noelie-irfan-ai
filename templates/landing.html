@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}{{ app_name }} — {{ app_tagline }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">{% endblock %}
+{% block content %}
+
+<div class="aurora-bg">
+  <div class="aurora-layer"></div>
+  <div class="grid-overlay"></div>
+</div>
+<canvas id="particleCanvas"></canvas>
+
+{% include "partials/nav.html" %}
+
+<main id="home">
+  <section class="hero">
+    <div class="hero-badge reveal">⚡ Multi-model AI, one beautiful interface</div>
+    <h1 class="hero-title reveal stagger-1">
+      <span class="gradient-text">{{ cms.hero_title or app_name }}</span>
+    </h1>
+    <p class="hero-subtitle reveal stagger-2">
+      {{ cms.hero_subtitle or "The Next Generation AI Assistant Built For Everyone." }}
+    </p>
+    <div class="hero-actions reveal stagger-3">
+      <a href="{{ url_for('auth.signup') }}" class="btn-hero-primary glow-border">{{ cms.hero_cta_primary_label or "Start Chat" }}</a>
+      <a href="{{ url_for('main.about') }}" class="btn-hero-secondary">{{ cms.hero_cta_secondary_label or "Learn More" }}</a>
+      <a href="{{ url_for('main.landing') }}#features" class="btn-hero-secondary">Features</a>
+    </div>
+
+    <div class="hero-preview glass-card glass-shine floaty reveal-scale stagger-4">
+      <div class="preview-dots"><span></span><span></span><span></span></div>
+      <div class="preview-msg preview-msg-user">How does photosynthesis work?</div>
+      <div class="preview-msg preview-msg-ai">
+        <span class="typing-live" id="heroTyping"></span><span class="preview-cursor"></span>
+      </div>
+    </div>
+
+    <div class="hero-float-card hero-float-1 floaty floaty-delay glass-card">🧠 OpenAI</div>
+    <div class="hero-float-card hero-float-2 floaty glass-card">✨ Gemini</div>
+    <div class="hero-float-card hero-float-3 floaty floaty-delay glass-card">🔀 OpenRouter</div>
+  </section>
+
+  <section class="features" id="features">
+    <h2 class="section-title reveal">Everything you need, beautifully built</h2>
+    <p class="section-subtitle reveal">A complete AI workspace — fast, flexible, and designed to feel effortless.</p>
+    <div class="feature-grid">
+      <div class="feature-card glass-card glow-border reveal stagger-1">
+        <div class="feature-icon floaty">💬</div>
+        <h3>AI Conversations</h3>
+        <p>Natural, streaming conversations that feel human — not robotic.</p>
+      </div>
+      <div class="feature-card glass-card glow-border reveal stagger-2">
+        <div class="feature-icon floaty floaty-delay">🖼️</div>
+        <h3>Image Understanding</h3>
+        <p>Upload images and ask questions — get context-aware answers instantly.</p>
+      </div>
+      <div class="feature-card glass-card glow-border reveal stagger-3">
+        <div class="feature-icon floaty">📄</div>
+        <h3>File Analysis</h3>
+        <p>Drop in PDFs, Word docs, or text files for instant understanding.</p>
+      </div>
+      <div class="feature-card glass-card glow-border reveal stagger-4">
+        <div class="feature-icon floaty floaty-delay">🔀</div>
+        <h3>Multiple AI Providers</h3>
+        <p>Switch between OpenAI, Gemini, and OpenRouter mid-conversation.</p>
+      </div>
+      <div class="feature-card glass-card glow-border reveal stagger-5">
+        <div class="feature-icon floaty">⚡</div>
+        <h3>Fast Responses</h3>
+        <p>Real-time token streaming means you never wait on a blank screen.</p>
+      </div>
+      <div class="feature-card glass-card glow-border reveal stagger-6">
+        <div class="feature-icon floaty floaty-delay">🌙</div>
+        <h3>Dark Mode</h3>
+        <p>A premium dark theme by default, with light mode when you want it.</p>
+      </div>
+      <div class="feature-card glass-card glow-border reveal stagger-1">
+        <div class="feature-icon floaty">🔒</div>
+        <h3>Secure</h3>
+        <p>Hashed passwords, protected sessions — your data stays yours.</p>
+      </div>
+      <div class="feature-card glass-card glow-border reveal stagger-2">
+        <div class="feature-icon floaty floaty-delay">📱</div>
+        <h3>Mobile Friendly</h3>
+        <p>A fully responsive experience across phone, tablet, and desktop.</p>
+      </div>
+      <div class="feature-card glass-card glow-border reveal stagger-3">
+        <div class="feature-icon floaty">🎙️</div>
+        <h3>Voice Ready</h3>
+        <p>Speak your questions and have responses read back to you.</p>
+      </div>
+      <div class="feature-card glass-card glow-border reveal stagger-4">
+        <div class="feature-icon floaty floaty-delay">✨</div>
+        <h3>Modern UI</h3>
+        <p>Glassmorphism, smooth motion, and a genuinely premium feel throughout.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta-band reveal">
+    <div class="cta-band-inner glass-card glow-border">
+      <h2>Ready to start a conversation?</h2>
+      <p>Create your free account and chat with your intelligent AI assistant in seconds.</p>
+      <a href="{{ url_for('auth.signup') }}" class="btn-hero-primary">Start Chat</a>
+    </div>
+  </section>
+</main>
+
+{% include "partials/footer.html" %}
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/landing.js') }}"></script>
+{% endblock %}

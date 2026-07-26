@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Under Maintenance — {{ app_name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">{% endblock %}
+{% block content %}
+<div class="aurora-bg"><div class="aurora-layer"></div><div class="grid-overlay"></div></div>
+<main class="error-page">
+  <div class="glass-card glow-border error-card reveal-scale in-view">
+    <div style="font-size: 46px; margin-bottom: 16px;">🛠️</div>
+    <h2 style="font-size: 24px; font-weight: 700; margin-bottom: 12px;">{{ app_name }} is undergoing maintenance</h2>
+    <p>{{ message }}</p>
+  </div>
+</main>
+{% endblock %}

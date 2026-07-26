@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Log in — {{ app_name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">{% endblock %}
+{% block content %}
+<div class="aurora-bg"><div class="aurora-layer"></div><div class="grid-overlay"></div></div>
+<div class="auth-wrapper">
+  <div class="auth-card glass-card glow-border reveal-scale in-view">
+    <a href="{{ url_for('main.landing') }}" class="auth-brand">✨ {{ app_name }}</a>
+    <h1 class="auth-title">Welcome back</h1>
+    <p class="auth-subtitle">Log in to continue your conversations</p>
+
+    <form method="POST" class="auth-form">
+      <div class="form-group">
+        <label for="login">Username or Email</label>
+        <input type="text" id="login" name="login" value="{{ form_data.get('login', '') }}" required autofocus placeholder="you@example.com">
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <div class="password-field">
+          <input type="password" id="password" name="password" required placeholder="••••••••">
+          <button type="button" class="toggle-pw" data-target="password">👁</button>
+        </div>
+      </div>
+      <button type="submit" class="btn-auth-primary">Log in</button>
+    </form>
+
+    <p class="auth-switch">Don't have an account? <a href="{{ url_for('auth.signup') }}">Sign up</a></p>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{{ url_for('static', filename='js/auth.js') }}"></script>{% endblock %}

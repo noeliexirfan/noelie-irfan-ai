@@ -1,0 +1,246 @@
+# Noelie x Irfan AI — "Your Intelligent AI Assistant"
+
+A production-ready, multi-provider AI chat application built with Flask, SQLite, and vanilla JS.
+Supports OpenAI, Google Gemini, and OpenRouter, with streaming responses, file uploads (PDF/DOCX/TXT/images),
+voice input/output, chat history, search, and a premium glassmorphic dark-mode UI.
+
+## Features
+
+- Ultra-premium, fully animated frontend: aurora/particle backgrounds, glassmorphism,
+  scroll reveals, sticky shrinking nav, floating cards, live-typing hero preview
+- Email/username signup, login, logout (hashed passwords, secure sessions)
+- Real-time streaming chat responses (Server-Sent Events)
+- Multi-provider model switching: OpenAI, Google Gemini, OpenRouter
+- Emotion Engine: detects the user's tone (happy, sad, angry, excited, confused, curious,
+  frustrated, grateful, nervous, neutral) and adapts the assistant's response style —
+  heuristic and transparent, never presented as reading real emotions
+- Markdown rendering with syntax-highlighted code blocks + copy button
+- Regenerate response / stop generating
+- File upload with drag & drop — PDF, DOCX, TXT text extraction, image preview
+- Voice input (Web Speech API) and voice output (SpeechSynthesis)
+- Sidebar with searchable, renameable, deletable chat history, skeleton loading states
+- Per-user settings: provider, model, temperature, max tokens, theme
+- Landing, About (with Owners/Creators section), Contact (form, FAQ, hours), Pricing,
+  Privacy, Terms, Profile pages — all sharing a common animated nav/footer
+- Full SEO: meta tags, Open Graph, Twitter Cards, favicon, manifest, robots.txt, sitemap.xml
+- SQLite persistence (users, chats, messages, settings, files)
+
+## Project Structure
+
+```
+noelie-irfan-ai/
+├── app.py                   # Flask app factory + entry point
+├── config.py                 # Configuration from environment variables
+├── database.py                # SQLite connection + schema
+├── requirements.txt
+├── Procfile                   # Render/Heroku start command
+├── render.yaml                 # Render blueprint
+├── runtime.txt                  # Python version pin
+├── .env.example
+├── .gitignore
+├── models/
+│   ├── user.py
+│   ├── chat.py
+│   ├── settings.py
+│   └── file.py
+├── routes/
+│   ├── auth.py                # signup/login/logout + login_required
+│   ├── main.py                 # pages: landing, chat, about, contact, pricing,
+│   │                             privacy, terms, profile, sitemap
+│   ├── api_chats.py             # chat CRUD API
+│   ├── api_messages.py            # streaming send/regenerate API + Emotion Engine wiring
+│   └── api_files.py               # upload + settings API
+├── services/
+│   ├── ai_service.py             # unified OpenAI/Gemini/OpenRouter streaming
+│   ├── file_service.py            # PDF/DOCX/TXT extraction
+│   └── emotion_engine.py           # heuristic tone detection + response guidance
+├── templates/
+│   ├── base.html                  # SEO meta, page loader, cursor glow, shared shell
+│   ├── partials/
+│   │   ├── nav.html                 # shared sticky glassmorphic nav
+│   │   └── footer.html               # shared animated footer
+│   ├── landing.html, login.html, signup.html, index.html, about.html,
+│   │   contact.html, pricing.html, privacy.html, terms.html, profile.html, error.html
+├── static/
+│   ├── css/ (base, animations, landing, about, contact, auth, chat)
+│   ├── js/ (animations, landing, flash, auth, chat)
+│   ├── favicon.svg, manifest.json, robots.txt
+│   └── uploads/                  # user-uploaded files land here
+└── instance/
+    └── app.db                     # SQLite database (created automatically)
+```
+
+## Local Setup
+
+1. **Clone/unzip the project, then create a virtual environment:**
+   ```bash
+   python3 -m venv venv
+   source venv/bin/activate   # Windows: venv\Scripts\activate
+   ```
+
+2. **Install dependencies:**
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+3. **Create your `.env` file:**
+   ```bash
+   cp .env.example .env
+   ```
+   Open `.env` and paste in at least one API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY`).
+   Set `SECRET_KEY` to any long random string.
+
+4. **Run the app:**
+   ```bash
+   export FLASK_ENV=development   # Windows: set FLASK_ENV=development
+   python app.py
+   ```
+   Visit `http://localhost:5000`. The SQLite database is created automatically on first run.
+
+## Deploying to GitHub + Render — Step by Step
+
+### Step 1: Push the project to GitHub
+
+```bash
+cd noelie-irfan-ai
+git init
+git add .
+git commit -m "Initial commit: Noelie x Irfan AI"
+```
+
+Create a new empty repository on GitHub (no README/license, so it stays empty), then:
+
+```bash
+git branch -M main
+git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO_NAME.git
+git push -u origin main
+```
+
+> `.env` is in `.gitignore` — your API keys will **not** be pushed. Good.
+
+### Step 2: Create the Render Web Service
+
+1. Go to https://dashboard.render.com and log in (or sign up).
+2. Click **New +** → **Web Service**.
+3. Connect your GitHub account if you haven't, then select the repository you just pushed.
+4. Render will detect `render.yaml` automatically and offer **"Apply"** to use it as a Blueprint —
+   this pre-fills the build/start commands and disk. Click **Apply**.
+   - If you'd rather configure manually instead of using the blueprint, use:
+     - **Environment:** Python 3
+     - **Build Command:** `pip install -r requirements.txt`
+     - **Start Command:** `gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120`
+
+### Step 3: Add your environment variables
+
+In the Render dashboard for your new service, go to **Environment** and add:
+
+| Key | Value |
+|---|---|
+| `SECRET_KEY` | (Render can auto-generate this if using the blueprint) |
+| `FLASK_ENV` | `production` |
+| `OPENAI_API_KEY` | your key (optional if using another provider) |
+| `GEMINI_API_KEY` | your key (optional) |
+| `OPENROUTER_API_KEY` | your key (optional) |
+| `DEFAULT_PROVIDER` | `openai` |
+| `DEFAULT_MODEL` | `gpt-4o-mini` |
+
+You only need **one** provider key for the app to work — add more any time.
+
+### Step 4: Attach a persistent disk (important for SQLite)
+
+Render's filesystem is ephemeral on redeploys unless you attach a disk. The `render.yaml`
+blueprint already requests a 1GB disk mounted at `instance/` so your database and uploaded
+files survive restarts. If you configured the service manually instead of via blueprint,
+add a disk yourself: **Disks** tab → **Add Disk** → mount path `/opt/render/project/src/instance`.
+
+### Step 5: Deploy
+
+Click **Create Web Service** (or **Deploy** if using the blueprint). Render will build and
+launch the app. Once it's live, open the provided `.onrender.com` URL — you should see the
+landing page. Sign up for an account and start chatting.
+
+### Redeploying after changes
+
+Any `git push` to your connected branch triggers an automatic redeploy on Render.
+
+## Enterprise Admin Panel & CMS — status
+
+This build includes a real, working admin backend layered on top of the original app:
+
+**Working and tested:**
+- Full SQLAlchemy migration — supports SQLite (default) and PostgreSQL (via `DATABASE_URL`)
+- Admin auth with role-based access (`user` / `admin` / `superadmin`), idle session timeout,
+  self-lockout and last-superadmin protections
+- First-run admin bootstrap via `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` env vars
+  (no hardcoded default admin account, by design)
+- Real dashboard analytics (users, chats, messages, files, errors, system CPU/memory via
+  `psutil`) — geolocation and traffic-source stats are honestly reported as "not available"
+  rather than faked
+- User management (search/filter/paginate, view detail + login history, edit role/status,
+  reset password, delete, export) with full audit logging
+- Chat management (search/paginate, view/delete/pin/flag, export)
+- CMS: site name, tagline, hero copy, footer, SEO tags, legal pages, FAQs, announcements,
+  maintenance mode — all editable via `/admin/api/cms/settings` and reflected live on the
+  public site
+- Owners management (add/edit/delete/reorder/photo upload) — wired into the About and
+  Contact pages, replacing the old hardcoded HTML
+- AI Settings (default provider/model, temperature, top_p, max tokens, streaming toggle,
+  emotion engine toggle, conversation-length cap, per-provider enable/disable, extra system
+  prompt) — all DB-backed and actually consumed by the chat pipeline, not just stored
+- Theme settings (colors, font, glass/animation toggles) injected as CSS variables
+- Media library (upload/list/rename/replace/delete)
+- Backup: full DB export (zip) and lighter settings-only export/import
+
+**Deliberately NOT implemented, with reasons:**
+- **Live API key editing from the admin UI** — keys stay in environment variables only, never
+  in the database. Storing them in the same settings table that's also exportable via backups
+  would undo the security benefit of using env vars in the first place. The endpoint exists
+  and tells the admin exactly which env var to set instead.
+- **Geolocation / traffic-source analytics** — would require a third-party IP geolocation
+  service or ad/referrer tracking this app doesn't implement; shown as an explicit
+  "not available" marker rather than invented numbers.
+- **CSRF protection and rate limiting** — not yet added. `Flask-WTF` is in requirements.txt
+  in anticipation of this, but the forms/endpoints don't yet use it. Add this before exposing
+  the admin panel on the public internet.
+- **The admin panel frontend itself** — the API layer is complete and tested, but the actual
+  admin UI templates (`templates/admin/*.html`) are currently plain placeholder pages, not the
+  dark-glassmorphism dashboard with charts described in the request. The API is ready for a
+  real frontend to be built against it.
+
+**A known-unresolved item from development, in the interest of transparency:** while building
+this, an admin-login-then-relogin-as-a-regular-user test sequence intermittently produced
+inconsistent results when combined with Python's `unittest.mock.patch`. Extensive isolated
+testing traced this specifically to the test harness/mocking approach (results changed based on
+`with patch(...)` vs. explicit `patcher.start()/stop()`, and whether diagnostic code was
+present) rather than to a reproducible failure through the actual application surface — every
+clean, direct regression test of the real request/response cycle passed consistently. It's
+flagged here rather than silently dropped, in case it resurfaces; if you see inconsistent AI
+provider behavior specifically after using the admin panel and logging back in as a regular
+user, that's the scenario to investigate first.
+
+## To-do before launch
+
+- The About and Contact pages show "Telegram — coming soon" placeholders for both
+  creators instead of live handles. Add the real `@handle` links in
+  `templates/about.html` and `templates/contact.html` (search for
+  `owner-telegram-pending`) once you've confirmed those accounts are meant to be
+  linked publicly.
+
+## Notes on the AI Providers
+
+- **OpenAI**: uses the official `openai` Python SDK (v1.x) with streaming chat completions.
+- **Gemini**: uses `google-generativeai`, mapped into the same internal message format.
+- **OpenRouter**: uses the OpenAI SDK pointed at OpenRouter's OpenAI-compatible endpoint
+  (`base_url="https://openrouter.ai/api/v1"`), so any model in OpenRouter's catalog works
+  by model ID.
+
+You can add or remove models available in the UI by editing `PROVIDER_MODELS` in
+`services/ai_service.py`.
+
+## Security Notes
+
+- Passwords are hashed with Werkzeug's `generate_password_hash` (PBKDF2).
+- Sessions are server-signed and HttpOnly.
+- File uploads are restricted by extension and size (20MB max) and stored under unique
+  generated filenames.
+- Change `SECRET_KEY` to a strong random value in production — never use the default.

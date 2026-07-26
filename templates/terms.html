@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Terms of Service — {{ app_name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">{% endblock %}
+{% block content %}
+<div class="aurora-bg"><div class="aurora-layer"></div><div class="grid-overlay"></div></div>
+
+{% include "partials/nav.html" %}
+
+<main class="simple-page">
+  <h1>Terms of Service</h1>
+  <div class="glass-card simple-card">
+    <p><strong>Last updated:</strong> 2026</p>
+    <p>By creating an account and using {{ app_name }}, you agree to use the service
+    responsibly and not to attempt to abuse, disrupt, or reverse-engineer the platform.</p>
+    <p>{{ app_name }} is provided "as is" without warranty of any kind. AI-generated responses
+    may occasionally be inaccurate — always verify important information independently.</p>
+    <p>You are responsible for the content of messages and files you submit, and for complying
+    with the terms of service of any underlying AI provider you choose to use.</p>
+    <p>We reserve the right to suspend accounts that violate these terms or misuse the service.</p>
+  </div>
+</main>
+
+{% include "partials/footer.html" %}
+{% endblock %}

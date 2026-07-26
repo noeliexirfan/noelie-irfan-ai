@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}About — {{ app_name }}{% endblock %}
+{% block meta_description %}Learn about the vision behind {{ app_name }} and meet the creators, Noelie and Muhammad Irfan.{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/about.css') }}">{% endblock %}
+{% block content %}
+<div class="aurora-bg"><div class="aurora-layer"></div><div class="grid-overlay"></div></div>
+
+{% include "partials/nav.html" %}
+
+<main class="simple-page wide">
+  <h1 class="reveal">About {{ app_name }}</h1>
+  <p class="page-lede reveal stagger-1">{{ tagline }}</p>
+
+  <div class="glass-card simple-card reveal stagger-2">
+    <h3>Our Vision</h3>
+    {% if cms.about_vision_text %}
+      {{ cms.about_vision_text | safe }}
+    {% else %}
+    <p>{{ app_name }} was built on a simple idea: the best AI experience shouldn't force you to
+    choose a single provider or wrestle with a clunky interface. We wanted a single, beautifully
+    designed home for conversations with OpenAI, Google Gemini, and OpenRouter's model catalog —
+    fast, flexible, and genuinely pleasant to use every day.</p>
+    <p>Every detail, from the glassmorphic dark theme to the way responses stream in real time,
+    was designed to make AI feel less like a tool you tolerate and more like an assistant you
+    actually enjoy talking to.</p>
+    <p>We're building for people who want flexibility without complexity — switch models
+    mid-conversation, bring in a document or an image, or just speak your question out loud.
+    {{ app_name }} adapts to how you already work.</p>
+    {% endif %}
+  </div>
+
+  <section class="owners-section">
+    <h2 class="section-title reveal">Meet The Creators</h2>
+    <div class="owners-grid">
+      {% for owner in owners %}
+      <div class="owner-card glass-card glow-border {{ 'reveal-left' if loop.index0 % 2 == 0 else 'reveal-right' }}">
+        {% if owner.photo_path %}
+        <img src="{{ owner.photo_path }}" alt="{{ owner.name }}" class="owner-avatar owner-avatar-photo">
+        {% else %}
+        <div class="owner-avatar">{{ owner.name[:2].upper() }}</div>
+        {% endif %}
+        <h3>{{ owner.name }}</h3>
+        <p class="owner-role">{{ owner.role }}</p>
+        <p class="owner-desc">{{ owner.bio }}</p>
+        <div class="owner-links">
+          {% if owner.telegram %}
+          <a href="https://t.me/{{ owner.telegram.lstrip('@') }}" target="_blank" rel="noopener" class="owner-telegram">✈️ {{ owner.telegram }}</a>
+          {% else %}
+          <span class="owner-telegram-pending" title="Telegram handle not yet set">✈️ Telegram — coming soon</span>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</main>
+
+{% include "partials/footer.html" %}
+{% endblock %}

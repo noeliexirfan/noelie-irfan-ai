@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Contact — {{ app_name }}{% endblock %}
+{% block meta_description %}Get in touch with the {{ app_name }} team.{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/about.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/contact.css') }}">{% endblock %}
+{% block content %}
+<div class="aurora-bg"><div class="aurora-layer"></div><div class="grid-overlay"></div></div>
+
+{% include "partials/nav.html" %}
+
+<main class="simple-page wide">
+  <h1 class="reveal">Get in touch</h1>
+  <p class="page-lede reveal stagger-1">Questions, feedback, or partnership ideas — we'd love to hear from you.</p>
+
+  <div class="contact-grid">
+    <div class="contact-form-col glass-card glow-border reveal-left">
+      <h3>Send a message</h3>
+      <form method="POST" class="auth-form">
+        <div class="form-group">
+          <label for="name">Name</label>
+          <input type="text" id="name" name="name" required>
+        </div>
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" required>
+        </div>
+        <div class="form-group">
+          <label for="message">Message</label>
+          <textarea id="message" name="message" rows="5" required></textarea>
+        </div>
+        <button type="submit" class="btn-auth-primary">Send message</button>
+      </form>
+    </div>
+
+    <div class="contact-side-col">
+      <div class="glass-card glow-border reveal-right contact-telegram-card">
+        <h3>Reach the creators</h3>
+        {% for owner in owners %}
+        <div class="telegram-contact-row">
+          {% if owner.photo_path %}
+          <img src="{{ owner.photo_path }}" alt="{{ owner.name }}" class="owner-avatar owner-avatar-sm owner-avatar-photo">
+          {% else %}
+          <div class="owner-avatar owner-avatar-sm">{{ owner.name[:2].upper() }}</div>
+          {% endif %}
+          <div>
+            <div class="telegram-name">{{ owner.name }}</div>
+            <div class="telegram-role">{{ owner.role }}</div>
+            {% if owner.telegram %}
+            <a href="https://t.me/{{ owner.telegram.lstrip('@') }}" target="_blank" rel="noopener" class="owner-telegram">✈️ {{ owner.telegram }}</a>
+            {% else %}
+            <span class="owner-telegram-pending" title="Telegram handle not yet set">✈️ Telegram — coming soon</span>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="glass-card glow-border reveal-right stagger-1 contact-hours-card">
+        <h3>Business Hours</h3>
+        <div class="hours-row"><span>Monday – Friday</span><span>9:00 AM – 6:00 PM</span></div>
+        <div class="hours-row"><span>Saturday</span><span>10:00 AM – 2:00 PM</span></div>
+        <div class="hours-row"><span>Sunday</span><span>Closed</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="map-placeholder glass-card reveal">
+    <div class="map-placeholder-inner">
+      <span class="map-pin floaty">📍</span>
+      <p>Map view coming soon</p>
+    </div>
+  </div>
+
+  <section class="faq-section">
+    <h2 class="section-title reveal">Frequently Asked Questions</h2>
+    <div class="faq-list">
+      {% if faqs %}
+        {% for faq in faqs %}
+        <details class="faq-item glass-card reveal {{ 'stagger-' ~ ((loop.index0 % 6) + 1) }}">
+          <summary>{{ faq.question }}</summary>
+          <p>{{ faq.answer }}</p>
+        </details>
+        {% endfor %}
+      {% else %}
+        <details class="faq-item glass-card reveal">
+          <summary>Which AI providers does {{ app_name }} support?</summary>
+          <p>We support OpenAI, Google Gemini, and OpenRouter. You can switch between them at any
+          time, even mid-conversation.</p>
+        </details>
+        <details class="faq-item glass-card reveal stagger-1">
+          <summary>Is my data private?</summary>
+          <p>Your conversations are stored securely and tied to your account. Passwords are hashed
+          and sessions are protected.</p>
+        </details>
+      {% endif %}
+    </div>
+  </section>
+</main>
+
+{% include "partials/footer.html" %}
+{% endblock %}

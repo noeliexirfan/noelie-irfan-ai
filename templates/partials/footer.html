@@ -1,0 +1,39 @@
+<footer class="site-footer">
+  <div class="footer-glow"></div>
+  <div class="footer-inner">
+    <div class="footer-brand-col">
+      <a href="{{ url_for('main.landing') }}" class="footer-brand">✨ {{ app_name }}</a>
+      <p class="footer-tagline">{{ app_tagline }}</p>
+      <div class="footer-socials">
+        <a href="{{ github_url }}" target="_blank" rel="noopener" title="GitHub" class="footer-social-btn">🐙</a>
+        <a href="{{ url_for('main.contact') }}" title="Telegram" class="footer-social-btn">✈️</a>
+      </div>
+    </div>
+
+    <div class="footer-col">
+      <h4>Quick Links</h4>
+      <a href="{{ url_for('main.about') }}">About</a>
+      <a href="{{ url_for('main.contact') }}">Contact</a>
+      <a href="{{ url_for('main.pricing') }}">Pricing</a>
+      <a href="{{ url_for('main.landing') }}#features">Features</a>
+    </div>
+
+    <div class="footer-col">
+      <h4>Legal</h4>
+      <a href="{{ url_for('main.privacy') }}">Privacy Policy</a>
+      <a href="{{ url_for('main.terms') }}">Terms of Service</a>
+    </div>
+
+    <div class="footer-col">
+      <h4>Get Started</h4>
+      <a href="{{ url_for('auth.signup') }}">Create account</a>
+      <a href="{{ url_for('auth.login') }}">Log in</a>
+      <a href="{{ github_url }}" target="_blank" rel="noopener">Star on GitHub</a>
+    </div>
+  </div>
+
+  <div class="footer-bottom">
+    <p>{{ cms.footer_copyright or ("© 2026 " ~ app_name ~ ". All rights reserved.") }}</p>
+    <p class="footer-credit">{{ cms.footer_credit or "Made with ❤️ by Noelie & Muhammad Irfan" }}</p>
+  </div>
+</footer>

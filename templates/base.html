@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>{% block title %}{{ app_name }} — {{ app_tagline }}{% endblock %}</title>
+<meta name="description" content="{% block meta_description %}{{ cms.seo_description or (app_name ~ ' — ' ~ app_tagline) }}{% endblock %}">
+<meta name="keywords" content="{{ cms.seo_keywords or '' }}">
+<meta name="theme-color" content="#06070d">
+<link rel="canonical" href="{{ request.url }}">
+
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="{% block og_title %}{{ app_name }} — {{ app_tagline }}{% endblock %}">
+<meta property="og:description" content="{% block og_description %}{{ cms.seo_description or 'The next generation AI assistant built for everyone.' }}{% endblock %}">
+<meta property="og:url" content="{{ request.url }}">
+<meta property="og:site_name" content="{{ app_name }}">
+<meta property="og:image" content="{{ cms.og_image_path or url_for('static', filename='favicon.svg', _external=True) }}">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{% block twitter_title %}{{ app_name }} — {{ app_tagline }}{% endblock %}">
+<meta name="twitter:description" content="{% block twitter_description %}{{ cms.seo_description or 'The next generation AI assistant built for everyone.' }}{% endblock %}">
+<meta name="twitter:image" content="{{ cms.og_image_path or url_for('static', filename='favicon.svg', _external=True) }}">
+
+<!-- Icons / manifest -->
+<link rel="icon" type="image/svg+xml" href="{{ cms.favicon_path or url_for('static', filename='favicon.svg') }}">
+<link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/animations.css') }}">
+
+<!-- CMS-driven theme overrides: colors/font/effects editable from the admin panel -->
+<style>
+  :root {
+    --neon-blue: {{ cms.theme_primary_color or '#4f8cff' }};
+    --neon-purple: {{ cms.theme_secondary_color or '#a76bff' }};
+  }
+  {% if cms.theme_font and cms.theme_font != 'Inter' %}
+  body { font-family: '{{ cms.theme_font }}', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  {% endif %}
+  {% if cms.theme_glass_effects == false %}
+  .glass-card, .glass-shine { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  {% endif %}
+  {% if cms.theme_animations == false %}
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  {% endif %}
+</style>
+
+{% if cms.google_analytics_id %}
+<script async src="https://www.googletagmanager.com/gtag/js?id={{ cms.google_analytics_id }}"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', '{{ cms.google_analytics_id }}');
+</script>
+{% endif %}
+
+{% block extra_css %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}" data-theme="{{ session.get('theme_override') or cms.theme_default_mode or 'dark' }}">
+<div class="page-loader" id="pageLoader">
+  <div class="loader-mark">✨</div>
+  <div class="loader-bar"><span></span></div>
+</div>
+
+<div class="cursor-glow" id="cursorGlow"></div>
+
+{% if cms.announcement_active_title %}
+<div class="site-announcement-banner">
+  <span>📣 <strong>{{ cms.announcement_active_title }}</strong>{% if cms.announcement_active_body %} — {{ cms.announcement_active_body }}{% endif %}</span>
+</div>
+{% endif %}
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="flash-container" id="flashContainer">
+    {% for category, message in messages %}
+    <div class="flash flash-{{ category }}">
+      <span>{{ message }}</span>
+      <button class="flash-close" onclick="this.parentElement.remove()">&times;</button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endwith %}
+
+{% block content %}{% endblock %}
+
+<script src="{{ url_for('static', filename='js/flash.js') }}"></script>
+<script src="{{ url_for('static', filename='js/animations.js') }}"></script>
+{% if cms.custom_head_scripts %}
+{{ cms.custom_head_scripts | safe }}
+{% endif %}
+{% block extra_js %}{% endblock %}
+</body>
+</html>

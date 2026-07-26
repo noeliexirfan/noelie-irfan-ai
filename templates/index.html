@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}Chat — {{ app_name }}{% endblock %}
+{% block body_class %}chat-page-body{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+{% endblock %}
+{% block content %}
+<div class="app-shell" id="appShell">
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <a href="{{ url_for('main.landing') }}" class="brand-mini">✨ <span>{{ app_name }}</span></a>
+      <button class="icon-btn" id="closeSidebarBtn" title="Collapse sidebar">◀</button>
+    </div>
+
+    <button class="new-chat-btn" id="newChatBtn">
+      <span class="plus-icon">+</span> New chat
+    </button>
+
+    <div class="sidebar-search">
+      <input type="text" id="searchChats" placeholder="Search chats...">
+    </div>
+
+    <div class="chat-list" id="chatList">
+      {% for chat in chats %}
+      <div class="chat-item {% if chat.id == active_chat_id %}active{% endif %}" data-chat-id="{{ chat.id }}">
+        <span class="chat-item-icon">💬</span>
+        <span class="chat-item-title" title="{{ chat.title }}">{{ chat.title }}</span>
+        <div class="chat-item-actions">
+          <button class="chat-action-btn rename-btn" title="Rename">✎</button>
+          <button class="chat-action-btn delete-btn" title="Delete">🗑</button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-menu" id="userMenu">
+        <div class="user-menu-trigger" id="userMenuTrigger">
+          <div class="avatar">{{ (user.full_name or user.username)[:2].upper() }}</div>
+          <div class="user-info">
+            <div class="user-name">{{ user.full_name or user.username }}</div>
+            <div class="user-email">{{ user.email }}</div>
+          </div>
+          <span class="menu-caret">⋯</span>
+        </div>
+        <div class="user-menu-dropdown" id="userMenuDropdown">
+          <a href="{{ url_for('main.profile') }}">👤 Profile</a>
+          <button id="openSettingsBtn">⚙️ Settings</button>
+          <a href="{{ url_for('main.about') }}">ℹ️ About</a>
+          <a href="{{ url_for('auth.logout') }}" class="logout-link">🚪 Log out</a>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <button class="icon-btn sidebar-open-btn hidden" id="openSidebarBtn" title="Open sidebar">▶</button>
+
+  <main class="chat-main">
+    <header class="chat-topbar">
+      <div class="topbar-left">
+        <select id="providerSelect" class="model-select">
+          {% for p in ['openai', 'gemini', 'openrouter'] %}
+          <option value="{{ p }}" {% if not available_providers or p in available_providers %}{% else %}disabled{% endif %}>
+            {{ p|capitalize }}{% if p not in available_providers %} (no API key){% endif %}
+          </option>
+          {% endfor %}
+        </select>
+        <select id="modelSelect" class="model-select"></select>
+      </div>
+      <div class="topbar-right">
+        <button class="icon-btn" id="topSettingsBtn" title="Chat settings">⚙️</button>
+      </div>
+    </header>
+
+    <div class="messages-area" id="messagesArea">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">✨</div>
+        <h2>How can I help you today?</h2>
+        <p>Ask me anything, upload a file, or start speaking.</p>
+        <div class="suggestion-chips">
+          <button class="chip" data-text="Explain quantum computing simply">Explain quantum computing simply</button>
+          <button class="chip" data-text="Write a Python function to reverse a string">Write a Python function to reverse a string</button>
+          <button class="chip" data-text="Give me 5 ideas for a weekend trip">Give me 5 ideas for a weekend trip</button>
+          <button class="chip" data-text="Summarize the theory of relativity">Summarize the theory of relativity</button>
+        </div>
+      </div>
+      <div class="messages-list" id="messagesList"></div>
+    </div>
+
+    <div class="composer-area">
+      <div class="attachment-preview" id="attachmentPreview"></div>
+      <div class="composer glass-card" id="dropZone">
+        <button class="composer-btn" id="attachBtn" title="Attach file">📎</button>
+        <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.gif,.webp" hidden>
+        <textarea id="messageInput" placeholder="Message {{ app_name }}..." rows="1"></textarea>
+        <button class="composer-btn" id="voiceBtn" title="Voice input">🎙️</button>
+        <button class="composer-btn send-btn" id="sendBtn" title="Send message">➤</button>
+        <button class="composer-btn stop-btn hidden" id="stopBtn" title="Stop generating">⏹</button>
+      </div>
+      <p class="composer-hint">{{ app_name }} can make mistakes. Consider checking important information.</p>
+    </div>
+  </main>
+
+  <div class="modal-overlay hidden" id="settingsModal">
+    <div class="modal glass-card">
+      <div class="modal-header">
+        <h3>Settings</h3>
+        <button class="icon-btn" id="closeSettingsBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Default Provider</label>
+          <select id="settingsProvider" class="model-select full-width"></select>
+        </div>
+        <div class="form-group">
+          <label>Default Model</label>
+          <select id="settingsModel" class="model-select full-width"></select>
+        </div>
+        <div class="form-group">
+          <label>Temperature: <span id="tempValue">0.7</span></label>
+          <input type="range" id="settingsTemp" min="0" max="2" step="0.1" value="0.7">
+        </div>
+        <div class="form-group">
+          <label>Max Tokens: <span id="tokensValue">2048</span></label>
+          <input type="range" id="settingsTokens" min="256" max="4096" step="256" value="2048">
+        </div>
+        <div class="form-group">
+          <label>Theme</label>
+          <div class="theme-toggle">
+            <button class="theme-btn active" data-theme="dark">🌙 Dark</button>
+            <button class="theme-btn" data-theme="light">☀️ Light</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="cancelSettingsBtn">Cancel</button>
+        <button class="btn-primary" id="saveSettingsBtn">Save changes</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay hidden" id="renameModal">
+    <div class="modal glass-card modal-sm">
+      <div class="modal-header">
+        <h3>Rename chat</h3>
+        <button class="icon-btn" id="closeRenameBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="text" id="renameInput" class="text-input-full" maxlength="100">
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="cancelRenameBtn">Cancel</button>
+        <button class="btn-primary" id="confirmRenameBtn">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay hidden" id="deleteModal">
+    <div class="modal glass-card modal-sm">
+      <div class="modal-header">
+        <h3>Delete chat?</h3>
+        <button class="icon-btn" id="closeDeleteBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>This will permanently delete this conversation. This cannot be undone.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="cancelDeleteBtn">Cancel</button>
+        <button class="btn-danger" id="confirmDeleteBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script id="serverData" type="application/json">
+{
+  "activeChatId": {{ active_chat_id or 'null' }},
+  "providerModels": {{ provider_models|tojson }},
+  "availableProviders": {{ available_providers|tojson }},
+  "settings": {
+    "provider": "{{ settings.provider }}",
+    "model": "{{ settings.model }}",
+    "temperature": {{ settings.temperature }},
+    "max_tokens": {{ settings.max_tokens }},
+    "theme": "{{ settings.theme }}"
+  }
+}
+</script>
+{% endblock %}
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
+<script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+{% endblock %}

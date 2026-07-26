@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} — {{ app_name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">{% endblock %}
+{% block content %}
+<div class="aurora-bg"><div class="aurora-layer"></div><div class="grid-overlay"></div></div>
+<main class="error-page">
+  <div class="glass-card glow-border error-card reveal-scale in-view">
+    <div class="error-code">{{ code }}</div>
+    <p>{{ message }}</p>
+    <a href="{{ url_for('main.landing') }}" class="btn-hero-primary">Go home</a>
+  </div>
+</main>
+{% endblock %}

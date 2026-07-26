@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Pricing — {{ app_name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">{% endblock %}
+{% block content %}
+<div class="aurora-bg"><div class="aurora-layer"></div><div class="grid-overlay"></div></div>
+
+{% include "partials/nav.html" %}
+
+<main class="simple-page">
+  <div class="glass-card simple-card reveal" style="text-align:center; padding: 70px 40px;">
+    <div style="font-size: 40px; margin-bottom: 16px;">💎</div>
+    <h1 style="margin-bottom: 12px;">Pricing</h1>
+    <p style="color: var(--text-secondary); font-size: 16px; margin-bottom: 28px;">
+      Coming soon. {{ app_name }} is free to use while we finalize our plans —
+      bring your own API key and start chatting today.
+    </p>
+    <a href="{{ url_for('auth.signup') }}" class="btn-hero-primary">Get started free</a>
+  </div>
+</main>
+
+{% include "partials/footer.html" %}
+{% endblock %}
