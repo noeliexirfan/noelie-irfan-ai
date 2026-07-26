@@ -14,11 +14,38 @@ DEFAULT_SITE_SETTINGS = [
     ("footer_copyright", "© 2026 Noelie × Irfan AI. All rights reserved.", "string", "footer"),
     ("footer_credit", "Made with ❤️ by Noelie & Muhammad Irfan", "string", "footer"),
     ("contact_email", "", "string", "contact"),
+    ("contact_page_title", "Get in touch", "string", "contact"),
+    ("contact_page_lede", "Questions, feedback, or partnership ideas — we'd love to hear from you.", "string", "contact"),
+    ("contact_hours_line1", "Monday – Friday: 9:00 AM – 6:00 PM", "string", "contact"),
+    ("contact_hours_line2", "Saturday: 10:00 AM – 2:00 PM", "string", "contact"),
+    ("contact_hours_line3", "Sunday: Closed", "string", "contact"),
     ("privacy_policy", "", "string", "legal"),
     ("terms_of_service", "", "string", "legal"),
     ("about_vision_text", "", "string", "about"),
+    ("pricing_page_title", "Pricing", "string", "pricing"),
+    ("pricing_page_body", "Coming soon. Bring your own API key and start chatting today — free while we finalize our plans.", "string", "pricing"),
     ("maintenance_mode", "false", "bool", "system"),
     ("maintenance_message", "We're down for scheduled maintenance. Please check back soon.", "string", "system"),
+
+    # Navbar labels (targets/URLs stay code-driven; the visible text is editable)
+    ("nav_label_home", "Home", "string", "navbar"),
+    ("nav_label_features", "Features", "string", "navbar"),
+    ("nav_label_about", "About", "string", "navbar"),
+    ("nav_label_contact", "Contact", "string", "navbar"),
+    ("nav_label_pricing", "Pricing", "string", "navbar"),
+
+    # Social / contact links — shown on About & Contact pages wherever set (blank = hidden)
+    ("social_telegram", "", "string", "social"),
+    ("social_whatsapp", "", "string", "social"),
+    ("social_facebook", "", "string", "social"),
+    ("social_instagram", "", "string", "social"),
+    ("social_linkedin", "", "string", "social"),
+    ("social_github", "", "string", "social"),
+    ("social_youtube", "", "string", "social"),
+    ("social_discord", "", "string", "social"),
+    ("social_x", "", "string", "social"),
+    ("social_website", "", "string", "social"),
+    ("social_phone", "", "string", "social"),
 
     # SEO
     ("seo_description", "Noelie × Irfan AI — chat with OpenAI, Google Gemini, and OpenRouter models in one beautifully designed assistant.", "string", "seo"),
@@ -58,14 +85,43 @@ DEFAULT_SITE_SETTINGS = [
 
 def init_db(app):
     """Create all tables and seed default CMS values. Safe to call repeatedly —
-    only inserts settings/rows that don't already exist."""
+    only inserts settings/rows that don't already exist.
+
+    Also safe to call CONCURRENTLY from multiple processes at once (which is
+    exactly what happens with gunicorn's --workers > 1: every worker imports
+    app.py independently and runs this at boot). db.create_all() issues
+    "CREATE TABLE" for each table; on SQLite in particular, if two workers
+    race to create the same brand-new table at the same moment, the loser
+    gets an OperationalError ("table X already exists") that would otherwise
+    be uncaught and crash that worker's boot. We treat that specific error as
+    success — the table exists, which is exactly what we wanted — while still
+    raising anything else, since a different DB error during startup should
+    not be silently swallowed.
+    """
+    from sqlalchemy.exc import OperationalError, ProgrammingError
+
     with app.app_context():
-        db.create_all()
+        try:
+            db.create_all()
+        except (OperationalError, ProgrammingError) as e:
+            # SQLite raises OperationalError with "already exists"; Postgres
+            # (used via DATABASE_URL in production) raises a similar
+            # duplicate-object error under ProgrammingError. Only swallow the
+            # "already exists" case — anything else re-raises.
+            if "already exists" not in str(e).lower():
+                raise
+            app.logger.info(
+                "db.create_all() lost a startup race to another worker (tables "
+                "already existed) — this is expected with multiple gunicorn workers "
+                "and is not an error."
+            )
+            db.session.rollback()
         _seed_default_settings()
         _seed_default_owners()
 
 
 def _seed_default_settings():
+    from sqlalchemy.exc import IntegrityError
     from models.db_models import SiteSetting
 
     existing_keys = {row.key for row in SiteSetting.query.with_entities(SiteSetting.key).all()}
@@ -75,10 +131,16 @@ def _seed_default_settings():
             to_add.append(SiteSetting(key=key, value=value, value_type=value_type, category=category))
     if to_add:
         db.session.add_all(to_add)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:
+            # Another worker seeded the same defaults concurrently — fine,
+            # the end state (defaults present) is what we wanted either way.
+            db.session.rollback()
 
 
 def _seed_default_owners():
+    from sqlalchemy.exc import IntegrityError
     from models.db_models import Owner
 
     if Owner.query.count() > 0:
@@ -99,7 +161,12 @@ def _seed_default_owners():
             sort_order=2,
         ),
     ])
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # Another worker's count()-check also passed before either committed,
+        # and it seeded first — roll back ours rather than crash or duplicate.
+        db.session.rollback()
 
 
 def init_app(app):

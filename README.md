@@ -163,6 +163,60 @@ landing page. Sign up for an account and start chatting.
 
 Any `git push` to your connected branch triggers an automatic redeploy on Render.
 
+## Critical Fix — multi-worker startup race condition (likely root cause of "old placeholder" reports)
+
+**This is a serious finding, found while diagnosing a report that `/admin` kept showing an old
+placeholder in production despite the source code being correct.**
+
+This app's `Procfile` and `render.yaml` both run gunicorn with `--workers 2`. Every gunicorn
+worker is a separate process that independently imports `app.py` and runs the full startup
+sequence — including `db.create_all()` (schema creation) and `ensure_initial_admin()` (creates
+the bootstrap superadmin account). On a **brand-new database** (first deploy, or any deploy
+where the SQLite file / Postgres database is freshly created), multiple workers can start this
+sequence at nearly the same instant and race each other:
+
+- Two workers both see "no tables exist yet" and both try `CREATE TABLE` — the loser gets
+  `OperationalError: table X already exists`.
+- Two workers both see "no superadmin exists yet" and both try to `INSERT` the same
+  username/email — the loser gets `IntegrityError: UNIQUE constraint failed`.
+
+Both of these were previously **uncaught**, which means the losing worker's boot sequence
+raised an exception, and gunicorn logs that as `Exception in worker process` /
+`Worker (pid:X) exited with code 3`. Reproduced directly: running
+`gunicorn app:app --workers 2` against a fresh database failed to boot roughly half the time
+in local testing before this fix, with exactly these two errors.
+
+**Why this matters for what you saw:** depending on exactly how Render's health checks and
+rolling-deploy logic interact with a worker that fails to boot, a failed worker can leave stale
+traffic being served by an old process, or cause Render's deploy to be marked unhealthy in a
+way that isn't obvious from the outside — which can look exactly like "my new code isn't showing
+up," even though the new code was deployed correctly. This is very plausibly connected to what
+you reported, though I want to be precise: I can't access your live Render logs to confirm this
+was *your* specific failure mode versus a build/cache issue, only that this is a real, now-fixed
+bug that could produce exactly that symptom.
+
+**Fixed in:**
+- `services/bootstrap.py` — the initial-admin creation now catches the losing worker's
+  `IntegrityError` and treats "another worker already created it" as success instead of crashing.
+- `database.py` — `db.create_all()` and both default-data seeding functions now catch the
+  equivalent race conditions the same way.
+
+**Verified by:** running this exact app under real gunicorn (not the Flask dev server) with
+`--workers 2`, `--workers 3`, and `--workers 4` against a freshly-deleted database multiple
+times, confirming zero boot errors after the fix (versus a reproducible crash before it), and
+then doing a full login → `/admin` → real dashboard round-trip against the running gunicorn
+process with an actual HTTP client.
+
+**A deployment diagnostic marker is currently in the dashboard template** — 
+`templates/admin/dashboard.html` starts with `<!-- DASHBOARD VERSION 2 -->` and its page title
+is "Dashboard Version 2". This was added specifically so that after redeploying, you can view
+page source on the live `/admin` URL and see immediately whether Render is serving this exact
+build. If you deploy this and the comment/title are STILL missing from the live page source,
+that is conclusive proof the issue is in your deploy pipeline (stale build cache, wrong branch,
+Render not picking up the latest commit) rather than in the application code — at that point,
+try Render's "Clear build cache & deploy" and confirm the deploy log shows the commit hash you
+expect. Remove the version marker once you've confirmed the real build is live.
+
 ## Critical Bug Fixes — this round
 
 - **`IntegrityError: UNIQUE constraint failed: settings.user_id`** (and the signup 500 it was
@@ -239,7 +293,54 @@ this pass focused specifically on the concrete, named bugs (OpenAI/Gemini/OpenRo
 login redirect) plus the two security items (CSRF, rate limiting) that were both well-scoped
 and verifiable. The admin panel frontend itself also remains placeholder pages, as noted above.
 
-## Enterprise Admin Panel & CMS — status
+## Admin Panel — real, built, and tested (not placeholders)
+
+`/admin` is a complete, working dashboard — every menu item below is a real page with a real
+backend behind it, boot-tested end-to-end right before this was packaged:
+
+- **Dashboard** — live stat cards (users, chats, AI requests, response time, storage, errors)
+  and two real bar charts (14-day signups, 24-hour hourly AI requests), all computed from actual DB data.
+- **Users** — search/filter/paginate, view detail with login history, edit role/status, reset
+  password, delete, export to JSON.
+- **Roles** — the app's real 3-role system (user/admin/superadmin) with live per-role counts.
+- **Chat Management** — search, flagged-only filter, view full message thread, pin/flag, delete, export.
+- **Website CMS** — tabbed editor: General, Hero, Navbar labels, Footer, About (vision text),
+  Contact (page copy, business hours, 11 social/contact links), Pricing, SEO/meta tags, FAQ
+  (full CRUD), Announcements (full CRUD, can also serve as a maintenance notice).
+- **Owner Cards** — add/edit/delete/photo-upload, with Telegram, WhatsApp, Facebook, Instagram,
+  LinkedIn, and GitHub fields per owner (previously Telegram-only).
+- **Testimonials** — full CRUD with rating and photo. Stored and manageable now; note below on
+  public display.
+- **Media Library** — upload/rename/replace/delete, images render as real thumbnails.
+- **Theme Settings** — primary/secondary color pickers, font, default mode, glass/animation
+  toggles — saved values are injected as CSS variables site-wide.
+- **AI Providers** — enable/disable per provider, defaults (model, temperature, top_p, max
+  tokens, conversation-length cap), streaming and Emotion Engine toggles, extra system prompt,
+  and a **live key test** button that makes a real minimal call to each configured provider.
+- **Logs** — three real tabs: application/error logs, admin audit trail, authentication logs —
+  all paginated.
+- **Database Tools** — live table row counts and a real connection/dialect check.
+- **Backup & Restore** — full DB export (downloads a real zip), settings-only export/import,
+  list of previous backups on disk.
+- **Environment** — read-only view of active configuration with secrets masked as
+  "configured"/"not configured." This is deliberately not a live editor: writing real
+  environment variables from a web form is a genuine way for a compromised admin session to
+  inject arbitrary config (including things like `SECRET_KEY`), and most hosts (Render
+  included) don't expose an API for it anyway. Real env var changes go through your hosting
+  dashboard.
+
+**Two honest notes, not swept under the rug:**
+- Testimonials are fully stored and manageable from the admin panel, but there is no public
+  "Testimonials" section on the landing page yet — add a template block that reads from
+  `GET /admin/api/testimonials` (or a public equivalent) if you want them shown to visitors.
+- The `Owner` and `Testimonial` models gained new columns in this pass (WhatsApp, Facebook,
+  Instagram, LinkedIn, GitHub, plus the whole Testimonial table). `db.create_all()` creates
+  missing *tables* automatically on a fresh install, but it does not add new *columns* to a
+  table that already exists in a previously-deployed database — if you're upgrading an
+  existing deployment rather than starting fresh, you'll need a real migration (Flask-Migrate
+  is already in `requirements.txt` for this) or to drop and recreate the `owners` table.
+
+## Enterprise Admin Panel & CMS — status (superseded by the section above; kept for history)
 
 This build includes a real, working admin backend layered on top of the original app:
 

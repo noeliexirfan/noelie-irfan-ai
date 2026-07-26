@@ -1,3 +1,39 @@
-{% extends "base.html" %}
-{% block title %}Admin - chats{% endblock %}
-{% block content %}<div style="padding:40px;color:white;">Admin chats placeholder — under construction.</div>{% endblock %}
+{% extends "admin/base.html" %}
+{% block title %}Chat Management{% endblock %}
+{% block page_title %}Chat Management{% endblock %}
+{% block content %}
+
+<div class="admin-panel">
+  <div class="admin-search-row">
+    <input type="text" class="admin-input" id="chatSearch" placeholder="Search by chat title or username…">
+    <label class="admin-inline-row" style="white-space:nowrap">
+      <input type="checkbox" id="flaggedOnly"> Flagged only
+    </label>
+  </div>
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead><tr><th>Title</th><th>User</th><th>Provider / Model</th><th>Messages</th><th>Updated</th><th></th></tr></thead>
+      <tbody id="chatsTableBody"><tr><td colspan="6" class="admin-loading">Loading…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="admin-pagination" id="chatsPagination"></div>
+</div>
+
+<div class="admin-modal-overlay hidden" id="chatModal">
+  <div class="admin-modal" style="max-width:640px">
+    <div class="admin-modal-header">
+      <div class="admin-modal-title" id="chatModalTitle">Chat</div>
+      <button class="admin-icon-btn" id="chatModalClose">&times;</button>
+    </div>
+    <div class="admin-modal-body" id="chatModalBody"></div>
+    <div class="admin-modal-footer">
+      <button class="admin-btn admin-btn-secondary" id="chatExportBtn">⬇ Export</button>
+      <button class="admin-btn admin-btn-danger" id="chatDeleteBtn">Delete chat</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/admin/chats.js') }}"></script>
+{% endblock %}

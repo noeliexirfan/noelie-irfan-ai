@@ -1,0 +1,44 @@
+{% extends "admin/base.html" %}
+{% block title %}Testimonials{% endblock %}
+{% block page_title %}Testimonials{% endblock %}
+{% block content %}
+
+<div class="admin-panel">
+  <div class="admin-panel-header">
+    <div>
+      <div class="admin-panel-title">Testimonials</div>
+      <div class="admin-panel-sub">Customer/user quotes. Currently stored and manageable here — add a display section to the landing page template if you want them shown publicly.</div>
+    </div>
+    <button class="admin-btn admin-btn-primary" id="addTestimonialBtn">+ Add Testimonial</button>
+  </div>
+  <div id="testimonialsList"><div class="admin-loading">Loading…</div></div>
+</div>
+
+<div class="admin-modal-overlay hidden" id="testimonialModal">
+  <div class="admin-modal">
+    <div class="admin-modal-header">
+      <div class="admin-modal-title" id="testimonialModalTitle">Testimonial</div>
+      <button class="admin-icon-btn" id="testimonialModalClose">&times;</button>
+    </div>
+    <div class="admin-modal-body">
+      <div class="admin-form-group"><label>Author name</label><input class="admin-input" id="testimonialAuthor"></div>
+      <div class="admin-form-group"><label>Author title / company</label><input class="admin-input" id="testimonialTitle"></div>
+      <div class="admin-form-group"><label>Quote</label><textarea class="admin-textarea" id="testimonialQuote"></textarea></div>
+      <div class="admin-form-group"><label>Rating (1-5)</label><input type="number" min="1" max="5" class="admin-input" id="testimonialRating" value="5"></div>
+      <div class="admin-toggle-row">
+        <span class="admin-toggle-row-label">Visible</span>
+        <label class="admin-toggle"><input type="checkbox" id="testimonialVisible" checked><span class="admin-toggle-slider"></span></label>
+      </div>
+    </div>
+    <div class="admin-modal-footer">
+      <button class="admin-btn admin-btn-danger" id="testimonialDeleteBtn" style="margin-right:auto">Delete</button>
+      <button class="admin-btn admin-btn-secondary" id="testimonialModalCancel">Cancel</button>
+      <button class="admin-btn admin-btn-primary" id="testimonialModalSave">Save</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/admin/testimonials.js') }}"></script>
+{% endblock %}

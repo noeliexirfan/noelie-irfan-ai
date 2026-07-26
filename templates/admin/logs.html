@@ -1,3 +1,45 @@
-{% extends "base.html" %}
-{% block title %}Admin - logs{% endblock %}
-{% block content %}<div style="padding:40px;color:white;">Admin logs placeholder — under construction.</div>{% endblock %}
+{% extends "admin/base.html" %}
+{% block title %}Logs{% endblock %}
+{% block page_title %}Logs{% endblock %}
+{% block content %}
+
+<div class="admin-search-row" style="margin-bottom:20px">
+  <button class="admin-btn admin-btn-secondary log-tab-btn active" data-tab="errors">Application / Error Logs</button>
+  <button class="admin-btn admin-btn-secondary log-tab-btn" data-tab="audit">Audit Logs (admin actions)</button>
+  <button class="admin-btn admin-btn-secondary log-tab-btn" data-tab="logins">Authentication Logs</button>
+</div>
+
+<div class="admin-panel log-tab-panel" id="logtab-errors">
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead><tr><th>Source</th><th>Message</th><th>When</th></tr></thead>
+      <tbody id="errorLogsBody"><tr><td colspan="3" class="admin-loading">Loading…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="admin-pagination" id="errorLogsPagination"></div>
+</div>
+
+<div class="admin-panel log-tab-panel hidden" id="logtab-audit">
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead><tr><th>Admin</th><th>Action</th><th>Target</th><th>IP</th><th>When</th></tr></thead>
+      <tbody id="auditLogsBody"><tr><td colspan="5" class="admin-loading">Loading…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="admin-pagination" id="auditLogsPagination"></div>
+</div>
+
+<div class="admin-panel log-tab-panel hidden" id="logtab-logins">
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead><tr><th>User</th><th>Device</th><th>Browser</th><th>Result</th><th>When</th></tr></thead>
+      <tbody id="loginLogsBody"><tr><td colspan="5" class="admin-loading">Loading…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="admin-pagination" id="loginLogsPagination"></div>
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/admin/logs.js') }}"></script>
+{% endblock %}

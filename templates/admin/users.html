@@ -1,3 +1,88 @@
-{% extends "base.html" %}
-{% block title %}Admin - users{% endblock %}
-{% block content %}<div style="padding:40px;color:white;">Admin users placeholder — under construction.</div>{% endblock %}
+{% extends "admin/base.html" %}
+{% block title %}Users{% endblock %}
+{% block page_title %}Users{% endblock %}
+{% block content %}
+
+<div class="admin-panel">
+  <div class="admin-search-row">
+    <input type="text" class="admin-input" id="userSearch" placeholder="Search by username, email, or name…">
+    <select class="admin-select" id="roleFilter" style="max-width:160px">
+      <option value="">All roles</option>
+      <option value="user">User</option>
+      <option value="admin">Admin</option>
+      <option value="superadmin">Superadmin</option>
+    </select>
+    <select class="admin-select" id="statusFilter" style="max-width:160px">
+      <option value="">All statuses</option>
+      <option value="active">Active</option>
+      <option value="disabled">Disabled</option>
+      <option value="banned">Banned</option>
+    </select>
+    <button class="admin-btn admin-btn-secondary" id="exportUsersBtn">⬇ Export</button>
+  </div>
+
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr><th>User</th><th>Email</th><th>Role</th><th>Status</th><th>Chats</th><th>Joined</th><th>Last seen</th><th></th></tr>
+      </thead>
+      <tbody id="usersTableBody"><tr><td colspan="8" class="admin-loading">Loading…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="admin-pagination" id="usersPagination"></div>
+</div>
+
+<!-- Detail / edit modal -->
+<div class="admin-modal-overlay hidden" id="userModal">
+  <div class="admin-modal">
+    <div class="admin-modal-header">
+      <div class="admin-modal-title" id="userModalTitle">User</div>
+      <button class="admin-icon-btn" id="userModalClose">&times;</button>
+    </div>
+    <div class="admin-modal-body" id="userModalBody"></div>
+    <div class="admin-modal-footer">
+      <button class="admin-btn admin-btn-secondary" id="userModalCancel">Close</button>
+      <button class="admin-btn admin-btn-primary" id="userModalSave">Save changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- Reset password modal -->
+<div class="admin-modal-overlay hidden" id="resetPwModal">
+  <div class="admin-modal">
+    <div class="admin-modal-header">
+      <div class="admin-modal-title">Reset password</div>
+      <button class="admin-icon-btn" id="resetPwClose">&times;</button>
+    </div>
+    <div class="admin-modal-body">
+      <div class="admin-form-group">
+        <label>New password</label>
+        <input type="password" class="admin-input" id="resetPwInput" placeholder="At least 8 characters">
+      </div>
+    </div>
+    <div class="admin-modal-footer">
+      <button class="admin-btn admin-btn-secondary" id="resetPwCancel">Cancel</button>
+      <button class="admin-btn admin-btn-primary" id="resetPwConfirm">Reset password</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete confirm modal -->
+<div class="admin-modal-overlay hidden" id="deleteUserModal">
+  <div class="admin-modal">
+    <div class="admin-modal-header">
+      <div class="admin-modal-title">Delete user?</div>
+      <button class="admin-icon-btn" id="deleteUserClose">&times;</button>
+    </div>
+    <div class="admin-modal-body"><p>This permanently deletes the account and all of their chats. This cannot be undone.</p></div>
+    <div class="admin-modal-footer">
+      <button class="admin-btn admin-btn-secondary" id="deleteUserCancel">Cancel</button>
+      <button class="admin-btn admin-btn-danger" id="deleteUserConfirm">Delete</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/admin/users.js') }}"></script>
+{% endblock %}

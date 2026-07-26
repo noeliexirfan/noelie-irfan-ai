@@ -1,0 +1,27 @@
+{% extends "admin/base.html" %}
+{% block title %}Database Tools{% endblock %}
+{% block page_title %}Database Tools{% endblock %}
+{% block content %}
+
+<div class="admin-panel">
+  <div class="admin-panel-header">
+    <div class="admin-panel-title">Connection</div>
+    <button class="admin-btn admin-btn-secondary admin-btn-sm" id="refreshDbBtn">Refresh</button>
+  </div>
+  <div id="dbConnectionInfo"><div class="admin-loading">Loading…</div></div>
+</div>
+
+<div class="admin-panel">
+  <div class="admin-panel-header"><div class="admin-panel-title">Table row counts</div></div>
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead><tr><th>Table</th><th>Rows</th></tr></thead>
+      <tbody id="dbTableBody"><tr><td colspan="2" class="admin-loading">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/admin/database.js') }}"></script>
+{% endblock %}

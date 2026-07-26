@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify, session
+from flask import Blueprint, request, jsonify, session, current_app
 from werkzeug.security import generate_password_hash
 from extensions import db
 from routes.admin_auth import admin_required, superadmin_required, current_admin
@@ -261,6 +261,113 @@ def delete_user(user_id):
     db.session.commit()
     log_service.log_audit(current_admin().id, "user.delete", "user", user_id, username, request.remote_addr)
     return jsonify({"success": True})
+
+
+@admin_api_bp.route("/roles")
+@admin_required
+def list_roles():
+    """
+    There are three fixed roles (user, admin, superadmin) rather than a
+    freeform role table — this endpoint gives the admin panel a real view
+    of who holds each one and what it grants, without pretending there's a
+    more complex RBAC system than what this app actually implements.
+    """
+    from sqlalchemy import func
+
+    counts = dict(db.session.query(User.role, func.count(User.id)).group_by(User.role).all())
+    role_info = [
+        {
+            "role": "user",
+            "label": "User",
+            "description": "Standard account. Can chat, manage their own settings and chat history.",
+            "count": counts.get("user", 0),
+        },
+        {
+            "role": "admin",
+            "label": "Admin",
+            "description": "Everything a user can do, plus the admin panel: manage users and chats, "
+                            "edit CMS/theme/AI settings, view logs and analytics.",
+            "count": counts.get("admin", 0),
+        },
+        {
+            "role": "superadmin",
+            "label": "Superadmin",
+            "description": "Everything an admin can do, plus destructive/high-privilege actions: "
+                            "deleting user accounts, changing other users' roles, and database backup/restore.",
+            "count": counts.get("superadmin", 0),
+        },
+    ]
+    return jsonify({"roles": role_info})
+
+
+@admin_api_bp.route("/environment")
+@superadmin_required
+def view_environment():
+    """
+    Read-only view of the app's active configuration. Deliberately NOT an
+    editor: writing real environment variables from a web request would let
+    anyone who compromises an admin session inject arbitrary config into the
+    running process (including things like SECRET_KEY or DATABASE_URL), and
+    most hosts (including Render) don't expose an API for this without their
+    own separate credentials anyway. Secrets are shown as "configured" /
+    "not configured" only — never their actual values.
+    """
+    def mask(value):
+        return "configured" if value else "not configured"
+
+    return jsonify({
+        "environment": {
+            "FLASK_ENV": current_app.config.get("DEBUG") and "development" or "production",
+            "SECRET_KEY": mask(current_app.config.get("SECRET_KEY")),
+            "DATABASE_URL": mask(
+                current_app.config.get("SQLALCHEMY_DATABASE_URI", "").startswith("postgresql://") and "x" or ""
+            ) if current_app.config.get("SQLALCHEMY_DATABASE_URI", "").startswith("postgresql://") else "sqlite (local file)",
+            "OPENAI_API_KEY": mask(current_app.config.get("OPENAI_API_KEY")),
+            "GEMINI_API_KEY": mask(current_app.config.get("GEMINI_API_KEY")),
+            "OPENROUTER_API_KEY": mask(current_app.config.get("OPENROUTER_API_KEY")),
+            "DEFAULT_PROVIDER": current_app.config.get("DEFAULT_PROVIDER"),
+            "DEFAULT_MODEL": current_app.config.get("DEFAULT_MODEL"),
+            "ADMIN_SESSION_TIMEOUT_MINUTES": current_app.config.get("ADMIN_SESSION_TIMEOUT_MINUTES"),
+            "MAX_CONTENT_LENGTH_MB": current_app.config.get("MAX_CONTENT_LENGTH", 0) // (1024 * 1024),
+        },
+        "note": "This is a read-only view. Environment variables must be changed in your hosting "
+                "provider's dashboard (e.g. Render's Environment tab) and require a restart to take effect — "
+                "editing them from here isn't offered, since that would mean this endpoint could inject "
+                "arbitrary configuration into the running app.",
+    })
+
+
+@admin_api_bp.route("/database/stats")
+@admin_required
+def database_stats():
+    """Real row counts per table and a live connectivity/integrity check —
+    not simulated numbers."""
+    from models.db_models import (
+        SiteSetting, Owner, FaqEntry, Announcement, MediaAsset, Testimonial,
+        UserSettings, File, ErrorLog, AuditLog, LoginLog,
+    )
+
+    tables = {
+        "users": User, "chats": Chat, "messages": Message, "settings": UserSettings,
+        "files": File, "site_settings": SiteSetting, "owners": Owner, "faq_entries": FaqEntry,
+        "announcements": Announcement, "media_assets": MediaAsset, "testimonials": Testimonial,
+        "error_logs": ErrorLog, "audit_logs": AuditLog, "login_logs": LoginLog,
+    }
+    counts = {name: model.query.count() for name, model in tables.items()}
+
+    dialect = db.engine.dialect.name
+    connection_ok = True
+    try:
+        db.session.execute(db.text("SELECT 1"))
+    except Exception:
+        connection_ok = False
+
+    return jsonify({
+        "dialect": dialect,
+        "connection_ok": connection_ok,
+        "table_counts": counts,
+        "total_rows": sum(counts.values()),
+    })
 
 
 @admin_api_bp.route("/users/export")

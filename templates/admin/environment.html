@@ -1,0 +1,40 @@
+{% extends "admin/base.html" %}
+{% block title %}Environment{% endblock %}
+{% block page_title %}Environment{% endblock %}
+{% block content %}
+
+<div class="admin-panel">
+  <div class="admin-panel-header">
+    <div>
+      <div class="admin-panel-title">Active configuration (read-only)</div>
+      <div class="admin-panel-sub" id="envNote">Loading…</div>
+    </div>
+  </div>
+  <div id="envList"><div class="admin-loading">Loading…</div></div>
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+  const { api, toast, escapeHtml } = window.AdminCore;
+  async function load() {
+    const listEl = document.getElementById("envList");
+    const noteEl = document.getElementById("envNote");
+    try {
+      const data = await api("/admin/api/environment");
+      noteEl.textContent = data.note;
+      listEl.innerHTML = Object.entries(data.environment).map(([key, value]) => `
+        <div class="admin-toggle-row">
+          <span class="admin-toggle-row-label" style="font-family:monospace">${escapeHtml(key)}</span>
+          <span class="admin-badge admin-badge-neutral">${escapeHtml(String(value))}</span>
+        </div>
+      `).join("");
+    } catch (e) {
+      listEl.innerHTML = `<div class="admin-empty-state">${escapeHtml(e.message)}</div>`;
+    }
+  }
+  load();
+})();
+</script>
+{% endblock %}

@@ -1,3 +1,35 @@
-{% extends "base.html" %}
-{% block title %}Admin - backup{% endblock %}
-{% block content %}<div style="padding:40px;color:white;">Admin backup placeholder — under construction.</div>{% endblock %}
+{% extends "admin/base.html" %}
+{% block title %}Backup &amp; Restore{% endblock %}
+{% block page_title %}Backup &amp; Restore{% endblock %}
+{% block content %}
+
+<div class="admin-panel">
+  <div class="admin-panel-header">
+    <div>
+      <div class="admin-panel-title">Full database backup</div>
+      <div class="admin-panel-sub">Downloads a JSON snapshot of every table (users, chats, messages, settings, CMS content). Passwords are exported only in their already-hashed form.</div>
+    </div>
+    <button class="admin-btn admin-btn-primary" id="fullBackupBtn">⬇ Download full backup</button>
+  </div>
+  <div class="admin-panel-title" style="font-size:13px;margin-bottom:8px">Previous backups on this server</div>
+  <div id="backupsList"><div class="admin-loading">Loading…</div></div>
+</div>
+
+<div class="admin-panel">
+  <div class="admin-panel-header">
+    <div>
+      <div class="admin-panel-title">Settings-only export / import</div>
+      <div class="admin-panel-sub">Lighter export: just CMS/site settings, owners, and FAQs — useful for moving branding between environments.</div>
+    </div>
+  </div>
+  <div class="admin-inline-row" style="margin-bottom:14px">
+    <button class="admin-btn admin-btn-secondary" id="settingsExportBtn">⬇ Export settings</button>
+    <label class="admin-btn admin-btn-secondary" style="cursor:pointer">⬆ Import settings<input type="file" id="settingsImportInput" accept="application/json" class="hidden"></label>
+  </div>
+  <div class="admin-hint">Importing will overwrite matching settings by key. This cannot be undone — export a backup first if unsure.</div>
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/admin/backup.js') }}"></script>
+{% endblock %}

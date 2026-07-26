@@ -9,7 +9,7 @@ from werkzeug.utils import secure_filename
 from extensions import db
 from routes.admin_auth import admin_required, superadmin_required, current_admin
 from models.db_models import (
-    SiteSetting, Owner, FaqEntry, Announcement, MediaAsset,
+    SiteSetting, Owner, FaqEntry, Announcement, MediaAsset, Testimonial,
     User, Chat, Message, UserSettings, File, ErrorLog, AuditLog, LoginLog, Notification,
 )
 from services import cms_service, log_service
@@ -163,15 +163,112 @@ def delete_announcement(ann_id):
 
 
 # ============================================================
+# Testimonials
+# ============================================================
+
+def _testimonial_to_dict(t):
+    return {
+        "id": t.id, "author_name": t.author_name, "author_title": t.author_title,
+        "quote": t.quote, "avatar_path": t.avatar_path, "rating": t.rating,
+        "sort_order": t.sort_order, "is_visible": t.is_visible,
+    }
+
+
+@admin_cms_api_bp.route("/testimonials")
+@admin_required
+def list_testimonials():
+    items = Testimonial.query.order_by(Testimonial.sort_order.asc()).all()
+    return jsonify({"testimonials": [_testimonial_to_dict(t) for t in items]})
+
+
+@admin_cms_api_bp.route("/testimonials", methods=["POST"])
+@admin_required
+def create_testimonial():
+    data = request.get_json(silent=True) or {}
+    author_name = (data.get("author_name") or "").strip()
+    quote = (data.get("quote") or "").strip()
+    if not author_name or not quote:
+        return jsonify({"error": "Author name and quote are required"}), 400
+    max_order = db.session.query(db.func.max(Testimonial.sort_order)).scalar() or 0
+    t = Testimonial(
+        author_name=author_name,
+        author_title=data.get("author_title", ""),
+        quote=quote,
+        rating=int(data.get("rating", 5)),
+        sort_order=max_order + 1,
+    )
+    db.session.add(t)
+    db.session.commit()
+    log_service.log_audit(current_admin().id, "testimonial.create", "testimonial", t.id, author_name,
+                            request.remote_addr)
+    return jsonify({"testimonial": _testimonial_to_dict(t)}), 201
+
+
+@admin_cms_api_bp.route("/testimonials/<int:testimonial_id>", methods=["PATCH"])
+@admin_required
+def update_testimonial(testimonial_id):
+    t = db.session.get(Testimonial, testimonial_id)
+    if not t:
+        return jsonify({"error": "Testimonial not found"}), 404
+    data = request.get_json(silent=True) or {}
+    for field in ("author_name", "author_title", "quote"):
+        if field in data:
+            setattr(t, field, data[field])
+    if "rating" in data:
+        t.rating = int(data["rating"])
+    if "is_visible" in data:
+        t.is_visible = bool(data["is_visible"])
+    if "sort_order" in data:
+        t.sort_order = int(data["sort_order"])
+    db.session.commit()
+    log_service.log_audit(current_admin().id, "testimonial.update", "testimonial", t.id, str(data),
+                            request.remote_addr)
+    return jsonify({"testimonial": _testimonial_to_dict(t)})
+
+
+@admin_cms_api_bp.route("/testimonials/<int:testimonial_id>", methods=["DELETE"])
+@admin_required
+def delete_testimonial(testimonial_id):
+    t = db.session.get(Testimonial, testimonial_id)
+    if not t:
+        return jsonify({"error": "Testimonial not found"}), 404
+    db.session.delete(t)
+    db.session.commit()
+    log_service.log_audit(current_admin().id, "testimonial.delete", "testimonial", testimonial_id, None,
+                            request.remote_addr)
+    return jsonify({"success": True})
+
+
+@admin_cms_api_bp.route("/testimonials/<int:testimonial_id>/photo", methods=["POST"])
+@admin_required
+def upload_testimonial_photo(testimonial_id):
+    t = db.session.get(Testimonial, testimonial_id)
+    if not t:
+        return jsonify({"error": "Testimonial not found"}), 404
+    result, error = _save_media_file(request, media_type="testimonial_avatar")
+    if error:
+        return jsonify({"error": error}), 400
+    t.avatar_path = result["url"]
+    db.session.commit()
+    return jsonify({"testimonial": _testimonial_to_dict(t)})
+
+
+# ============================================================
 # Owners management
 # ============================================================
 
+OWNER_SOCIAL_FIELDS = ("telegram", "whatsapp", "facebook", "instagram", "linkedin", "github")
+
+
 def _owner_to_dict(o):
-    return {
+    d = {
         "id": o.id, "name": o.name, "role": o.role, "bio": o.bio,
-        "telegram": o.telegram, "photo_path": o.photo_path,
+        "photo_path": o.photo_path,
         "sort_order": o.sort_order, "is_visible": o.is_visible,
     }
+    for field in OWNER_SOCIAL_FIELDS:
+        d[field] = getattr(o, field)
+    return d
 
 
 @admin_cms_api_bp.route("/owners")
@@ -193,9 +290,11 @@ def create_owner():
         name=name,
         role=data.get("role", ""),
         bio=data.get("bio", ""),
-        telegram=data.get("telegram", ""),
         sort_order=max_order + 1,
     )
+    for field in OWNER_SOCIAL_FIELDS:
+        if field in data:
+            setattr(owner, field, data[field])
     db.session.add(owner)
     db.session.commit()
     log_service.log_audit(current_admin().id, "owner.create", "owner", owner.id, name, request.remote_addr)
@@ -209,7 +308,7 @@ def update_owner(owner_id):
     if not owner:
         return jsonify({"error": "Owner not found"}), 404
     data = request.get_json(silent=True) or {}
-    for field in ("name", "role", "bio", "telegram"):
+    for field in ("name", "role", "bio") + OWNER_SOCIAL_FIELDS:
         if field in data:
             setattr(owner, field, data[field])
     if "is_visible" in data:
@@ -219,6 +318,7 @@ def update_owner(owner_id):
     db.session.commit()
     log_service.log_audit(current_admin().id, "owner.update", "owner", owner.id, str(data), request.remote_addr)
     return jsonify({"owner": _owner_to_dict(owner)})
+
 
 
 @admin_cms_api_bp.route("/owners/<int:owner_id>", methods=["DELETE"])
@@ -615,6 +715,7 @@ def export_backup():
         "owners": _serialize_table(Owner),
         "faq_entries": _serialize_table(FaqEntry),
         "announcements": _serialize_table(Announcement),
+        "testimonials": _serialize_table(Testimonial),
     }
 
     buffer = io.BytesIO()

@@ -1,3 +1,42 @@
-{% extends "base.html" %}
-{% block title %}Admin - media{% endblock %}
-{% block content %}<div style="padding:40px;color:white;">Admin media placeholder — under construction.</div>{% endblock %}
+{% extends "admin/base.html" %}
+{% block title %}Media Library{% endblock %}
+{% block page_title %}Media Library{% endblock %}
+{% block content %}
+
+<div class="admin-panel">
+  <div class="admin-panel-header">
+    <div>
+      <div class="admin-panel-title">Media Library</div>
+      <div class="admin-panel-sub">Images, icons, logos. Accepted: png, jpg, jpeg, gif, webp, svg, ico, mp4, webm.</div>
+    </div>
+    <div class="admin-inline-row">
+      <select class="admin-select" id="uploadMediaType" style="width:auto">
+        <option value="image">Image</option>
+        <option value="logo">Logo</option>
+        <option value="favicon">Favicon</option>
+        <option value="background">Background</option>
+        <option value="icon">Icon</option>
+        <option value="video">Video</option>
+      </select>
+      <input type="file" id="mediaUploadInput" class="admin-input" style="width:auto">
+      <button class="admin-btn admin-btn-primary" id="mediaUploadBtn">Upload</button>
+    </div>
+  </div>
+  <div class="admin-media-grid" id="mediaGrid"><div class="admin-loading">Loading…</div></div>
+</div>
+
+<div class="admin-modal-overlay hidden" id="renameMediaModal">
+  <div class="admin-modal">
+    <div class="admin-modal-header"><div class="admin-modal-title">Rename file</div><button class="admin-icon-btn" id="renameMediaClose">&times;</button></div>
+    <div class="admin-modal-body"><input class="admin-input" id="renameMediaInput"></div>
+    <div class="admin-modal-footer">
+      <button class="admin-btn admin-btn-secondary" id="renameMediaCancel">Cancel</button>
+      <button class="admin-btn admin-btn-primary" id="renameMediaSave">Save</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/admin/media.js') }}"></script>
+{% endblock %}

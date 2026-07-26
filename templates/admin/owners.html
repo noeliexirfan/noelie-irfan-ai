@@ -1,3 +1,60 @@
-{% extends "base.html" %}
-{% block title %}Admin - owners{% endblock %}
-{% block content %}<div style="padding:40px;color:white;">Admin owners placeholder — under construction.</div>{% endblock %}
+{% extends "admin/base.html" %}
+{% block title %}Owner Cards{% endblock %}
+{% block page_title %}Owner Cards{% endblock %}
+{% block content %}
+
+<div class="admin-panel">
+  <div class="admin-panel-header">
+    <div>
+      <div class="admin-panel-title">Owners / Creators</div>
+      <div class="admin-panel-sub">Shown on the About and Contact pages. Drag order isn't supported yet — use the number field to reorder.</div>
+    </div>
+    <button class="admin-btn admin-btn-primary" id="addOwnerBtn">+ Add Owner</button>
+  </div>
+  <div id="ownersList"><div class="admin-loading">Loading…</div></div>
+</div>
+
+<div class="admin-modal-overlay hidden" id="ownerModal">
+  <div class="admin-modal">
+    <div class="admin-modal-header">
+      <div class="admin-modal-title" id="ownerModalTitle">Owner</div>
+      <button class="admin-icon-btn" id="ownerModalClose">&times;</button>
+    </div>
+    <div class="admin-modal-body">
+      <div class="admin-form-group">
+        <label>Photo</label>
+        <div class="admin-inline-row">
+          <img id="ownerPhotoPreview" src="" class="hidden" style="width:56px;height:56px;border-radius:12px;object-fit:cover">
+          <input type="file" id="ownerPhotoInput" accept="image/*" class="admin-input">
+        </div>
+        <div class="admin-hint">Uploads immediately when a new owner already exists; for a brand-new owner, save first, then upload the photo.</div>
+      </div>
+      <div class="admin-form-group"><label>Name</label><input class="admin-input" id="ownerName"></div>
+      <div class="admin-form-group"><label>Role / title</label><input class="admin-input" id="ownerRole"></div>
+      <div class="admin-form-group"><label>Biography</label><textarea class="admin-textarea" id="ownerBio"></textarea></div>
+      <div class="admin-grid-2">
+        <div class="admin-form-group"><label>Telegram (@handle)</label><input class="admin-input" id="ownerTelegram"></div>
+        <div class="admin-form-group"><label>WhatsApp</label><input class="admin-input" id="ownerWhatsapp"></div>
+        <div class="admin-form-group"><label>Facebook URL</label><input class="admin-input" id="ownerFacebook"></div>
+        <div class="admin-form-group"><label>Instagram (@handle)</label><input class="admin-input" id="ownerInstagram"></div>
+        <div class="admin-form-group"><label>LinkedIn URL</label><input class="admin-input" id="ownerLinkedin"></div>
+        <div class="admin-form-group"><label>GitHub (username)</label><input class="admin-input" id="ownerGithub"></div>
+      </div>
+      <div class="admin-form-group"><label>Sort order</label><input type="number" class="admin-input" id="ownerSortOrder" value="0"></div>
+      <div class="admin-toggle-row">
+        <span class="admin-toggle-row-label">Visible on site</span>
+        <label class="admin-toggle"><input type="checkbox" id="ownerVisible" checked><span class="admin-toggle-slider"></span></label>
+      </div>
+    </div>
+    <div class="admin-modal-footer">
+      <button class="admin-btn admin-btn-danger" id="ownerDeleteBtn" style="margin-right:auto">Delete</button>
+      <button class="admin-btn admin-btn-secondary" id="ownerModalCancel">Cancel</button>
+      <button class="admin-btn admin-btn-primary" id="ownerModalSave">Save</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/admin/owners.js') }}"></script>
+{% endblock %}

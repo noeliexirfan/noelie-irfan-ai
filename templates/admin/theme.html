@@ -1,3 +1,58 @@
-{% extends "base.html" %}
-{% block title %}Admin - theme{% endblock %}
-{% block content %}<div style="padding:40px;color:white;">Admin theme placeholder — under construction.</div>{% endblock %}
+{% extends "admin/base.html" %}
+{% block title %}Theme Settings{% endblock %}
+{% block page_title %}Theme Settings{% endblock %}
+{% block content %}
+
+<div class="admin-panel">
+  <div class="admin-panel-header"><div class="admin-panel-title">Colors</div></div>
+  <div class="admin-grid-2">
+    <div class="admin-form-group">
+      <label>Primary color</label>
+      <div class="admin-inline-row"><input type="color" class="admin-color-input" id="colorPrimary"><input class="admin-input" id="colorPrimaryText"></div>
+    </div>
+    <div class="admin-form-group">
+      <label>Secondary color</label>
+      <div class="admin-inline-row"><input type="color" class="admin-color-input" id="colorSecondary"><input class="admin-input" id="colorSecondaryText"></div>
+    </div>
+  </div>
+</div>
+
+<div class="admin-panel">
+  <div class="admin-panel-header"><div class="admin-panel-title">Mode &amp; Typography</div></div>
+  <div class="admin-form-group">
+    <label>Default mode</label>
+    <select class="admin-select" id="themeMode">
+      <option value="dark">Dark</option>
+      <option value="light">Light</option>
+    </select>
+  </div>
+  <div class="admin-form-group">
+    <label>Font family</label>
+    <select class="admin-select" id="themeFont">
+      <option value="Inter">Inter</option>
+      <option value="Roboto">Roboto</option>
+      <option value="Poppins">Poppins</option>
+      <option value="Montserrat">Montserrat</option>
+      <option value="System UI">System UI</option>
+    </select>
+  </div>
+</div>
+
+<div class="admin-panel">
+  <div class="admin-panel-header"><div class="admin-panel-title">Effects</div></div>
+  <div class="admin-toggle-row">
+    <div><div class="admin-toggle-row-label">Glassmorphism effects</div><div class="admin-toggle-row-sub">Frosted-glass card backgrounds</div></div>
+    <label class="admin-toggle"><input type="checkbox" id="themeGlass"><span class="admin-toggle-slider"></span></label>
+  </div>
+  <div class="admin-toggle-row">
+    <div><div class="admin-toggle-row-label">Animations</div><div class="admin-toggle-row-sub">Scroll reveals, hover transitions, floating elements</div></div>
+    <label class="admin-toggle"><input type="checkbox" id="themeAnimations"><span class="admin-toggle-slider"></span></label>
+  </div>
+</div>
+
+<button class="admin-btn admin-btn-primary" id="saveThemeBtn">Save Theme Settings</button>
+
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/admin/theme.js') }}"></script>
+{% endblock %}

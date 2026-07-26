@@ -16,6 +16,12 @@ def users():
     return render_template("admin/users.html", admin_user=current_admin(), active_page="users")
 
 
+@admin_bp.route("/roles")
+@admin_required
+def roles():
+    return render_template("admin/roles.html", admin_user=current_admin(), active_page="roles")
+
+
 @admin_bp.route("/chats")
 @admin_required
 def chats():
@@ -32,6 +38,12 @@ def cms():
 @admin_required
 def owners():
     return render_template("admin/owners.html", admin_user=current_admin(), active_page="owners")
+
+
+@admin_bp.route("/testimonials")
+@admin_required
+def testimonials():
+    return render_template("admin/testimonials.html", admin_user=current_admin(), active_page="testimonials")
 
 
 @admin_bp.route("/ai-settings")
@@ -56,6 +68,18 @@ def media():
 @admin_required
 def logs():
     return render_template("admin/logs.html", admin_user=current_admin(), active_page="logs")
+
+
+@admin_bp.route("/database")
+@admin_required
+def database_tools():
+    return render_template("admin/database.html", admin_user=current_admin(), active_page="database")
+
+
+@admin_bp.route("/environment")
+@superadmin_required
+def environment():
+    return render_template("admin/environment.html", admin_user=current_admin(), active_page="environment")
 
 
 @admin_bp.route("/backup")

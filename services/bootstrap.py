@@ -10,8 +10,20 @@ Priority:
    a user directly in the database. We deliberately do NOT invent a default
    admin/admin123-style account — that's a real security hole in a lot of
    self-hosted apps and we're not shipping one.
+
+IMPORTANT: this runs once per gunicorn WORKER process, not once per
+deployment. With --workers > 1 (this app's Procfile uses 2), every worker
+imports app.py independently and calls this function at boot — so multiple
+workers can race to insert the same initial-admin row at the same time.
+Without handling that, the losing worker's INSERT hits the username/email
+UNIQUE constraint, raises an uncaught IntegrityError, and gunicorn considers
+that worker failed to boot — which can take down the whole deploy depending
+on timing. The try/except below treats "someone else already created it"
+as success, exactly like the equivalent fix in models/settings.py and
+models/user.py for the same class of race.
 """
 
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 from extensions import db
 from models.db_models import User, UserSettings
@@ -38,8 +50,12 @@ def ensure_initial_admin(app):
         existing = User.query.filter_by(email=email).first()
         if existing:
             existing.role = "superadmin"
-            db.session.commit()
-            app.logger.info(f"Promoted existing user '{email}' to superadmin.")
+            try:
+                db.session.commit()
+                app.logger.info(f"Promoted existing user '{email}' to superadmin.")
+            except IntegrityError:
+                # Another worker made the same change concurrently — fine.
+                db.session.rollback()
             return
 
         username_base = email.split("@")[0][:60] or "admin"
@@ -58,7 +74,18 @@ def ensure_initial_admin(app):
             role="superadmin",
         )
         db.session.add(admin)
-        db.session.flush()
-        db.session.add(UserSettings(user_id=admin.id))
-        db.session.commit()
-        app.logger.info(f"Created initial superadmin account '{email}'.")
+        try:
+            db.session.flush()
+            db.session.add(UserSettings(user_id=admin.id))
+            db.session.commit()
+            app.logger.info(f"Created initial superadmin account '{email}'.")
+        except IntegrityError:
+            # Another worker won the race and already created this account
+            # (or one with the same username/email) between our check above
+            # and this insert. That's the desired end state either way, so
+            # roll back this worker's attempt instead of crashing its boot.
+            db.session.rollback()
+            app.logger.info(
+                f"Initial admin bootstrap for '{email}' lost a startup race to another "
+                f"worker — that's fine, the account already exists."
+            )

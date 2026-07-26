@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Admin{% endblock %} — {{ app_name }}</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin/admin.css') }}">
+{% block extra_css %}{% endblock %}
+</head>
+<body class="admin-body" data-theme="dark">
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="flash-container" id="flashContainer">
+    {% for category, message in messages %}
+    <div class="flash flash-{{ category }}">
+      <span>{{ message }}</span>
+      <button class="flash-close" onclick="this.parentElement.remove()">&times;</button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endwith %}
+
+<div class="admin-shell">
+  <aside class="admin-sidebar" id="adminSidebar">
+    <div class="admin-sidebar-header">
+      <a href="{{ url_for('admin.dashboard') }}" class="admin-brand">✨ <span>{{ app_name }}</span></a>
+      <button class="admin-icon-btn" id="adminSidebarClose" title="Collapse">◀</button>
+    </div>
+
+    <nav class="admin-nav">
+      <div class="admin-nav-group-label">Overview</div>
+      <a href="{{ url_for('admin.dashboard') }}" class="admin-nav-link {{ 'active' if active_page == 'dashboard' }}">📊 Dashboard</a>
+      <a href="{{ url_for('admin.users') }}" class="admin-nav-link {{ 'active' if active_page == 'users' }}">👥 Users</a>
+      <a href="{{ url_for('admin.roles') }}" class="admin-nav-link {{ 'active' if active_page == 'roles' }}">🔐 Roles</a>
+      <a href="{{ url_for('admin.chats') }}" class="admin-nav-link {{ 'active' if active_page == 'chats' }}">💬 Chat Management</a>
+
+      <div class="admin-nav-group-label">Website</div>
+      <a href="{{ url_for('admin.cms') }}" class="admin-nav-link {{ 'active' if active_page == 'cms' }}">📝 Website CMS</a>
+      <a href="{{ url_for('admin.owners') }}" class="admin-nav-link {{ 'active' if active_page == 'owners' }}">🧑‍🤝‍🧑 Owner Cards</a>
+      <a href="{{ url_for('admin.testimonials') }}" class="admin-nav-link {{ 'active' if active_page == 'testimonials' }}">⭐ Testimonials</a>
+      <a href="{{ url_for('admin.media') }}" class="admin-nav-link {{ 'active' if active_page == 'media' }}">🖼️ Media Library</a>
+      <a href="{{ url_for('admin.theme') }}" class="admin-nav-link {{ 'active' if active_page == 'theme' }}">🎨 Theme Settings</a>
+
+      <div class="admin-nav-group-label">AI</div>
+      <a href="{{ url_for('admin.ai_settings') }}" class="admin-nav-link {{ 'active' if active_page == 'ai_settings' }}">🤖 AI Providers</a>
+
+      <div class="admin-nav-group-label">System</div>
+      <a href="{{ url_for('admin.logs') }}" class="admin-nav-link {{ 'active' if active_page == 'logs' }}">🧾 Logs</a>
+      <a href="{{ url_for('admin.database_tools') }}" class="admin-nav-link {{ 'active' if active_page == 'database' }}">🗄️ Database Tools</a>
+      {% if admin_user.is_superadmin() %}
+      <a href="{{ url_for('admin.backup') }}" class="admin-nav-link {{ 'active' if active_page == 'backup' }}">💾 Backup &amp; Restore</a>
+      <a href="{{ url_for('admin.environment') }}" class="admin-nav-link {{ 'active' if active_page == 'environment' }}">⚙️ Environment</a>
+      {% endif %}
+    </nav>
+
+    <div class="admin-sidebar-footer">
+      <div class="admin-user-chip">
+        <div class="admin-avatar">{{ (admin_user.full_name or admin_user.username)[:2].upper() }}</div>
+        <div class="admin-user-info">
+          <div class="admin-user-name">{{ admin_user.full_name or admin_user.username }}</div>
+          <div class="admin-user-role">{{ admin_user.role }}</div>
+        </div>
+      </div>
+      <div class="admin-footer-links">
+        <a href="{{ url_for('main.chat_home') }}" title="Back to app">🏠 App</a>
+        <a href="{{ url_for('auth.logout') }}" title="Log out">🚪 Log out</a>
+      </div>
+    </div>
+  </aside>
+
+  <button class="admin-icon-btn admin-sidebar-open hidden" id="adminSidebarOpen" title="Open sidebar">☰</button>
+
+  <main class="admin-main">
+    <header class="admin-topbar">
+      <h1 class="admin-page-title">{% block page_title %}Dashboard{% endblock %}</h1>
+      <div class="admin-topbar-right">
+        <div class="admin-notif-wrap">
+          <button class="admin-icon-btn" id="adminNotifBtn" title="Notifications">🔔<span class="admin-notif-dot hidden" id="adminNotifDot"></span></button>
+          <div class="admin-notif-dropdown hidden" id="adminNotifDropdown">
+            <div class="admin-notif-header">Notifications</div>
+            <div id="adminNotifList" class="admin-notif-list"><div class="admin-notif-empty">Loading…</div></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="admin-content">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="{{ url_for('static', filename='js/flash.js') }}"></script>
+<script src="{{ url_for('static', filename='js/admin/admin-core.js') }}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -205,7 +205,27 @@ class Owner(db.Model, DictAccessMixin):
     role = db.Column(db.String(150), default="")
     bio = db.Column(db.Text, default="")
     telegram = db.Column(db.String(150), default="")
+    whatsapp = db.Column(db.String(150), default="")
+    facebook = db.Column(db.String(300), default="")
+    instagram = db.Column(db.String(150), default="")
+    linkedin = db.Column(db.String(300), default="")
+    github = db.Column(db.String(150), default="")
     photo_path = db.Column(db.String(500), default="")
+    sort_order = db.Column(db.Integer, default=0)
+    is_visible = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=utcnow)
+
+
+class Testimonial(db.Model, DictAccessMixin):
+    """Customer/user testimonials shown on the landing page, fully admin-managed."""
+    __tablename__ = "testimonials"
+
+    id = db.Column(db.Integer, primary_key=True)
+    author_name = db.Column(db.String(150), nullable=False)
+    author_title = db.Column(db.String(200), default="")
+    quote = db.Column(db.Text, nullable=False)
+    avatar_path = db.Column(db.String(500), default="")
+    rating = db.Column(db.Integer, default=5)
     sort_order = db.Column(db.Integer, default=0)
     is_visible = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=utcnow)
